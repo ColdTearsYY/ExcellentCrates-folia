@@ -20,6 +20,7 @@ import su.nightexpress.excellentcrates.opening.OpeningManager;
 import su.nightexpress.excellentcrates.opening.ProviderRegistry;
 import su.nightexpress.excellentcrates.registry.CratesRegistries;
 import su.nightexpress.excellentcrates.user.UserManager;
+import su.nightexpress.excellentcrates.util.CratesItemBridge;
 import su.nightexpress.nightcore.NightPlugin;
 import su.nightexpress.nightcore.commands.command.NightCommand;
 import su.nightexpress.nightcore.config.PluginDetails;
@@ -36,6 +37,7 @@ public class CratesPlugin extends NightPlugin {
     private volatile boolean stopping;
 
     private DialogRegistry dialogRegistry;
+    private CratesItemBridge itemBridge;
 
     private DataHandler dataHandler;
     private DataManager dataManager;
@@ -75,6 +77,7 @@ public class CratesPlugin extends NightPlugin {
 
     @Override
     public void enable() {
+        this.itemBridge = CratesItemBridge.install(this);
         this.crateLogger = new CrateLogger(this);
         this.dialogRegistry = new DialogRegistry(this);
 
@@ -147,6 +150,7 @@ public class CratesPlugin extends NightPlugin {
         if (this.dataManager != null) this.dataManager.shutdown();
         if (this.dataHandler != null) this.dataHandler.shutdown();
         if (this.dialogRegistry != null) this.dialogRegistry.clear();
+        if (this.itemBridge != null) this.itemBridge.close();
 
         if (Plugins.hasPlaceholderAPI()) {
             PlaceholderHook.shutdown();

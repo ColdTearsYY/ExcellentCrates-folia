@@ -9,7 +9,6 @@ import su.nightexpress.excellentcrates.util.ItemHelper;
 import su.nightexpress.nightcore.bridge.dialog.wrap.WrappedDialog;
 import su.nightexpress.nightcore.bridge.dialog.wrap.input.WrappedDialogInput;
 import su.nightexpress.nightcore.bridge.item.AdaptedItem;
-import su.nightexpress.nightcore.bridge.item.ItemAdapter;
 import su.nightexpress.nightcore.locale.entry.TextLocale;
 import su.nightexpress.nightcore.ui.dialog.Dialogs;
 import su.nightexpress.nightcore.ui.dialog.build.*;
@@ -44,12 +43,12 @@ public abstract class GenericNameDialog<T> extends Dialog<T> {
         List<WrappedDialogInput> inputs = new ArrayList<>();
 
         AdaptedItem crateItem = this.getItem(source);
-        ItemAdapter<?> itemAdapter = crateItem.getAdapter();
+        boolean canReplaceName = ItemHelper.isVanilla(crateItem) && crateItem.isValid();
 
         inputs.add(DialogInputs.text(JSON_NAME, Lang.DIALOG_GENERIC_NAME_INPUT_NAME).initial(this.getName(source)).maxLength(300).build());
 
         // It makes no sense to replace custom item's name.
-        if (itemAdapter.isVanilla() && crateItem.isValid()) {
+        if (canReplaceName) {
             inputs.add(DialogInputs.bool(JSON_REPLACE_NAME, Lang.DIALOG_GENERIC_NAME_INPUT_REPLACE_NAME).build());
         }
 
@@ -71,7 +70,7 @@ public abstract class GenericNameDialog<T> extends Dialog<T> {
                 String name = nbtHolder.getText(JSON_NAME, this.getName(source));
                 boolean replace = nbtHolder.getBoolean(JSON_REPLACE_NAME, false);
 
-                if (replace) {
+                if (canReplaceName && replace) {
                     ItemStack itemStack = ItemHelper.toItemStack(crateItem);
                     ItemUtil.editMeta(itemStack, meta -> ItemUtil.setCustomName(meta, name));
                     this.setItem(source, ItemHelper.vanilla(itemStack));

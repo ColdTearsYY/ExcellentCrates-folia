@@ -58,7 +58,7 @@ public class CrateKey implements ConfigBacked {
             AdaptedItem adaptedItem = ItemHelper.vanilla(item.getItemStack());
 
             config.remove("Item");
-            config.set("ItemData", adaptedItem);
+            ItemHelper.write(config, "ItemData", adaptedItem);
         }
 
         this.setItem(ItemHelper.read(config, "ItemData").orElse(ItemHelper.vanilla(new ItemStack(Material.TRIAL_KEY))));
@@ -90,7 +90,7 @@ public class CrateKey implements ConfigBacked {
 
         config.set("Name", name);
         config.set("Virtual", virtual);
-        config.set("ItemData", item);
+        ItemHelper.write(config, "ItemData", item);
         config.set("ItemStackable", itemStackable);
     }
 

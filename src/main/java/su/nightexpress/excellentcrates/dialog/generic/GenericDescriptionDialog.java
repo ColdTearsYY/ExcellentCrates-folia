@@ -10,7 +10,6 @@ import su.nightexpress.nightcore.bridge.dialog.wrap.WrappedDialog;
 import su.nightexpress.nightcore.bridge.dialog.wrap.input.WrappedDialogInput;
 import su.nightexpress.nightcore.bridge.dialog.wrap.input.text.WrappedMultilineOptions;
 import su.nightexpress.nightcore.bridge.item.AdaptedItem;
-import su.nightexpress.nightcore.bridge.item.ItemAdapter;
 import su.nightexpress.nightcore.locale.entry.TextLocale;
 import su.nightexpress.nightcore.ui.dialog.Dialogs;
 import su.nightexpress.nightcore.ui.dialog.build.*;
@@ -46,7 +45,7 @@ public abstract class GenericDescriptionDialog<T> extends Dialog<T> {
         List<WrappedDialogInput> inputs = new ArrayList<>();
 
         AdaptedItem crateItem = this.getItem(source);
-        ItemAdapter<?> itemAdapter = crateItem.getAdapter();
+        boolean canReplaceLore = ItemHelper.isVanilla(crateItem) && crateItem.isValid();
 
         inputs.add(DialogInputs.text(JSON_DESCRIPTION, Lang.DIALOG_GENERIC_DESCRIPTION_INPUT_DESC)
             .initial(String.join("\n", this.getDescription(source)))
@@ -56,8 +55,8 @@ public abstract class GenericDescriptionDialog<T> extends Dialog<T> {
             .build()
         );
 
-        // It makes no sense to replace custom item's name.
-        if (itemAdapter.isVanilla() && crateItem.isValid()) {
+        // Keep provider-managed lore intact.
+        if (canReplaceLore) {
             inputs.add(DialogInputs.bool(JSON_REPLACE_LORE, Lang.DIALOG_GENERIC_DESCRIPTION_INPUT_REPLACE_LORE).build());
         }
 
@@ -82,7 +81,7 @@ public abstract class GenericDescriptionDialog<T> extends Dialog<T> {
                 List<String> description = Arrays.asList(raw.split("\n"));
                 boolean replace = nbtHolder.getBoolean(JSON_REPLACE_LORE, false);
 
-                if (replace) {
+                if (canReplaceLore && replace) {
                     ItemStack itemStack = ItemHelper.toItemStack(crateItem);
                     ItemUtil.editMeta(itemStack, meta -> ItemUtil.setLore(meta, description));
                     this.setItem(source, ItemHelper.vanilla(itemStack));

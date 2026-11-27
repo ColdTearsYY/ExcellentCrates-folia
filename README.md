@@ -47,13 +47,14 @@
 
 ## System Requirements
 - Server software: Folia 1.21.11 (Java 21 or above). The isolated runtime checks used Folia build 14.
-- Required dependency: the Folia-adapted NightCore 2.16.4 build. See [validation details](docs/folia-validation.md) for the exact tested artifact.
+- Required dependency: NightCore 2.16.7. Release `6.6.1-folia.2` uses its new ItemBridge API. Download [NightCore 2.16.7](https://modrinth.com/plugin/nightcore/version/2.16.7) and see [validation details](docs/folia-validation.md).
 - Optional dependencies: PacketEvents or ProtocolLib for crate holograms. Runtime checks used PacketEvents 2.14.0.
 - Built-in menus, chat input and native dialogs use this fork's player-owned session runtime. Native dialog actions receive a unique token on each display, so late responses cannot act on a replacement dialog.
 - Openings charge at completion. Built-in item rewards are delivered on the same player thread. Unfinished openings are abandoned on disconnect and shutdown.
 - SQL writes use an ordered queue with checked transactions, revision-aware acknowledgements and a bounded shutdown drain.
 - Use a full server stop and restart for updates or configuration reloads. Hot reload is disabled.
-- Validation: Java 21 clean packaging, 54 automated tests, and isolated Folia UI/opening/hologram/shutdown checks. See [tested scenarios and limits](docs/folia-validation.md). Addons, external economy providers and other server versions need their own compatibility checks.
+- Validation: Java 21 clean packaging, 69 automated tests, and isolated Folia item/UI/opening/hologram/shutdown checks. See [tested scenarios and limits](docs/folia-validation.md). Addons, external economy providers and other server versions need their own compatibility checks.
+- Upgrade: back up the plugin configuration, fully stop the server, replace the old ExcellentCrates and NightCore JARs, then start it again. Existing item data is read automatically; legacy crate/key references are migrated on load. Keep the backup if you need to return to an older release.
 
 - Forge Supported: No
 

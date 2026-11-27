@@ -144,7 +144,7 @@ public class Crate implements ConfigBacked {
         if (config.contains("Item")) {
             ItemStack itemStack = config.getCosmeticItem("Item").getItemStack();
             AdaptedItem provider = ItemHelper.vanilla(itemStack);
-            config.set("ItemProvider", provider);
+            ItemHelper.write(config, "ItemProvider", provider);
             config.remove("Item");
         }
         if (!config.contains("Preview")) {
@@ -313,7 +313,7 @@ public class Crate implements ConfigBacked {
 
         config.set("Name", name);
         config.set("Description", description);
-        config.set("ItemProvider", item);
+        ItemHelper.write(config, "ItemProvider", item);
         config.set("ItemStackable", itemStackable);
         config.set("Permission_Required", permissionRequired);
 
