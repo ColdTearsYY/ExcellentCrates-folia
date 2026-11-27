@@ -19,7 +19,7 @@ public class Rarity {
 
     public Rarity(@NotNull CratesPlugin plugin, @NotNull String id, @NotNull String name, double weight) {
         this.plugin = plugin;
-        this.id = id.toLowerCase();
+        this.id = id.toLowerCase(java.util.Locale.ROOT);
         this.setName(name);
         this.setWeight(weight);
     }

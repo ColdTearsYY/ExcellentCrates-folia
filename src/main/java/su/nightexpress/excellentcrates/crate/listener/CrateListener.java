@@ -41,12 +41,13 @@ public class CrateListener extends AbstractListener<CratesPlugin> {
     public CrateListener(@NotNull CratesPlugin plugin, @NotNull CrateManager manager) {
         super(plugin);
         this.manager = manager;
-        this.adventureFix = new HashSet<>();
+        this.adventureFix = java.util.concurrent.ConcurrentHashMap.newKeySet();
     }
 
     @EventHandler(priority = EventPriority.NORMAL)
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        this.adventureFix.remove(player.getUniqueId());
 
         this.manager.removePreviewCooldown(player);
     }
@@ -113,7 +114,11 @@ public class CrateListener extends AbstractListener<CratesPlugin> {
             this.manager.setPreviewCooldown(player);
         }
 
-        this.manager.interactCrate(player, crate, clickAction, item, block);
+        Crate selectedCrate = crate;
+        InteractType selectedAction = clickAction;
+        ItemStack selectedItem = item;
+        Block selectedBlock = block;
+        this.plugin.runTask(player, () -> this.manager.interactCrate(player, selectedCrate, selectedAction, selectedItem, selectedBlock));
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

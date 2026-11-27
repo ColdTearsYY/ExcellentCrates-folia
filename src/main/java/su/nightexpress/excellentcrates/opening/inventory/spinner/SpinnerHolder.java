@@ -13,7 +13,7 @@ public class SpinnerHolder {
     private final SpinnerProvider provider;
 
     public SpinnerHolder(@NotNull String id, @NotNull SpinnerType type, @NotNull SpinnerData config, @NotNull SpinnerProvider provider) {
-        this.id = id.toLowerCase();
+        this.id = id.toLowerCase(java.util.Locale.ROOT);
         this.type = type;
         this.config = config;
         this.provider = provider;

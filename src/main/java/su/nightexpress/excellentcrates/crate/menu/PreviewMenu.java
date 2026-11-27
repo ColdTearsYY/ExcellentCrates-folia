@@ -21,7 +21,7 @@ import su.nightexpress.nightcore.ui.menu.data.MenuLoader;
 import su.nightexpress.nightcore.ui.menu.item.ItemHandler;
 import su.nightexpress.nightcore.ui.menu.item.ItemOptions;
 import su.nightexpress.nightcore.ui.menu.item.MenuItem;
-import su.nightexpress.nightcore.ui.menu.type.LinkedMenu;
+import su.nightexpress.excellentcrates.ui.menu.CratesLinkedMenu;
 import su.nightexpress.nightcore.util.Lists;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 import su.nightexpress.nightcore.util.placeholder.Replacer;
@@ -33,7 +33,7 @@ import java.util.List;
 import static su.nightexpress.excellentcrates.Placeholders.*;
 import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.*;
 
-public class PreviewMenu extends LinkedMenu<CratesPlugin, CrateSource> implements Filled<Reward>, ConfigBased {
+public class PreviewMenu extends CratesLinkedMenu<CratesPlugin, CrateSource> implements Filled<Reward>, ConfigBased {
 
     private static final String NO_PERMISSION = "%no_permission%";
 
@@ -156,7 +156,7 @@ public class PreviewMenu extends LinkedMenu<CratesPlugin, CrateSource> implement
 
             Player player = viewer.getPlayer();
 
-            this.runNextTick(() -> {
+            this.runOnPlayerNextTick(player, () -> {
                 player.closeInventory();
                 plugin.getCrateManager().interactCrate(player, source.getCrate(), InteractType.CRATE_OPEN, source.getItem(), source.getBlock());
             });
@@ -177,12 +177,22 @@ public class PreviewMenu extends LinkedMenu<CratesPlugin, CrateSource> implement
             .setPriority(10)
             .setSlots(4)
             .setHandler(new ItemHandler("milestones", (viewer, event) -> {
-                this.runNextTick(() -> plugin.getCrateManager().openMilestones(viewer.getPlayer(), this.getLink(viewer)));
+                Player player = viewer.getPlayer();
+                CrateSource link = this.getLink(viewer);
+                this.runOnPlayerNextTick(player, () -> plugin.getCrateManager().openMilestones(player, link));
             }, ItemOptions.builder().setVisibilityPolicy(viewer -> this.getLink(viewer).getCrate().hasMilestones()).build()))
         );
 
         loader.addDefaultItem(MenuItem.buildExit(this, 40).setPriority(10));
         loader.addDefaultItem(MenuItem.buildNextPage(this, 26).setPriority(10));
         loader.addDefaultItem(MenuItem.buildPreviousPage(this, 18).setPriority(10));
+    }
+
+    private void runOnPlayerNextTick(@NotNull Player player, @NotNull Runnable callback) {
+        player.getScheduler().runDelayed(this.plugin, task -> {
+            if (!player.isOnline()) return;
+
+            callback.run();
+        }, () -> {}, 1L);
     }
 }

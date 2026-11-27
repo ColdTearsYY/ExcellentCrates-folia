@@ -39,7 +39,7 @@ public abstract class AbstractReward implements Reward {
     public AbstractReward(@NotNull CratesPlugin plugin, @NotNull Crate crate, @NotNull String id, @NotNull Rarity rarity) {
         this.plugin = plugin;
         this.crate = crate;
-        this.id = id.toLowerCase();
+        this.id = id.toLowerCase(java.util.Locale.ROOT);
 
         this.setWeight(10D);
         this.setRarity(rarity);

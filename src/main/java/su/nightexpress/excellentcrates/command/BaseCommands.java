@@ -215,14 +215,16 @@ public class BaseCommands {
         Crate crate = arguments.get(CommandArguments.CRATE, Crate.class);
         int amount = arguments.getInt(CommandArguments.AMOUNT, 1);
 
-        plugin.getCrateManager().giveCrateItem(player, crate, amount);
+        plugin.runTask(player, () -> {
+            plugin.getCrateManager().giveCrateItem(player, crate, amount);
 
-        if (!context.hasFlag(CommandFlags.SILENT)) {
-            Lang.COMMAND_GIVE_NOTIFY.message().send(player, replacer -> replacer
-                .replace(Placeholders.GENERIC_AMOUNT, amount)
-                .replace(crate.replacePlaceholders())
-            );
-        }
+            if (!context.hasFlag(CommandFlags.SILENT)) {
+                Lang.COMMAND_GIVE_NOTIFY.message().send(player, replacer -> replacer
+                    .replace(Placeholders.GENERIC_AMOUNT, amount)
+                    .replace(crate.replacePlaceholders())
+                );
+            }
+        });
         if (!context.hasFlag(CommandFlags.SILENT_FEEDBACK) && context.getSender() != player) {
             Lang.COMMAND_GIVE_DONE.message().send(context.getSender(), replacer -> replacer
                 .replace(Placeholders.forPlayer(player))
@@ -236,7 +238,7 @@ public class BaseCommands {
     private boolean openCrate(@NotNull CommandContext context, @NotNull ParsedArguments arguments) {
         Crate crate = arguments.get(CommandArguments.CRATE, Crate.class);
         Player player = context.getPlayerOrThrow();
-        plugin.getCrateManager().preOpenCrate(player, new CrateSource(crate));
+        plugin.runTask(player, () -> plugin.getCrateManager().preOpenCrate(player, new CrateSource(crate)));
         return true;
     }
 
@@ -258,15 +260,17 @@ public class BaseCommands {
         boolean mass = context.hasFlag(CommandFlags.MASS);
         CrateSource source = new CrateSource(crate);
 
-        Cost cost = force ? null : crate.getAnyCost(player).orElse(null);
-        OpenOptions options = force ? OpenOptions.ignoreRestrictions() : OpenOptions.empty();
+        plugin.runTask(player, () -> {
+            Cost cost = force ? null : crate.getAnyCost(player).orElse(null);
+            OpenOptions options = force ? OpenOptions.ignoreRestrictions() : OpenOptions.empty();
 
-        if (mass) {
-            plugin.getCrateManager().multiOpenCrate(player, source, options, cost, cost == null ? 1 : cost.countMaxOpenings(player));
-        }
-        else {
-            plugin.getCrateManager().openCrate(player, source, options, cost);
-        }
+            if (mass) {
+                plugin.getCrateManager().multiOpenCrate(player, source, options, cost, cost == null ? 1 : cost.countMaxOpenings(player));
+            }
+            else {
+                plugin.getCrateManager().openCrate(player, source, options, cost);
+            }
+        });
         return true;
     }
 
@@ -278,7 +282,7 @@ public class BaseCommands {
             return false;
         }
 
-        plugin.getCrateManager().previewCrate(player, new CrateSource(crate));
+        plugin.runTask(player, () -> plugin.getCrateManager().previewCrate(player, new CrateSource(crate)));
 
         if (context.getSender() != player) {
             Lang.COMMAND_PREVIEW_DONE_OTHERS.message().send(context.getSender(), replacer -> replacer

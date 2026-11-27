@@ -13,7 +13,6 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import su.nightexpress.excellentcrates.hologram.entity.FakeEntity;
-import su.nightexpress.nightcore.util.Players;
 import su.nightexpress.nightcore.util.text.night.NightMessage;
 
 import java.util.ArrayList;
@@ -34,10 +33,6 @@ public class HologramPacketsHandler extends AbstractHologramHandler {
         this.playerManager.sendPacket(player, packet);
     }
 
-    private void broadcastPacket(@NotNull PacketWrapper<?> packet) {
-        Players.getOnline().forEach(player -> this.playerManager.sendPacket(player, packet));
-    }
-
     @SuppressWarnings("deprecation")
     @Override
     public void sendHologramPackets(@NotNull Player player, @NotNull FakeEntity entity, boolean needSpawn, @NotNull String textLine) {
@@ -55,11 +50,6 @@ public class HologramPacketsHandler extends AbstractHologramHandler {
         }
 
         this.sendPacket(player, dataPacket);
-    }
-
-    @Override
-    public void sendDestroyEntityPacket(@NotNull Set<Integer> idList) {
-        this.broadcastPacket(this.createDestroyPacket(idList));
     }
 
     @Override

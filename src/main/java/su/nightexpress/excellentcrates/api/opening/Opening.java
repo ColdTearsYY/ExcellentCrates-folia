@@ -10,12 +10,22 @@ import su.nightexpress.excellentcrates.crate.impl.CrateSource;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public interface Opening {
 
     @Deprecated
     default void run() {
         this.start();
+    }
+
+    /** Install a payment gate which must succeed exactly once before any completion side effects. */
+    default boolean deferPayment(@NotNull BooleanSupplier payment) {
+        return false;
+    }
+
+    /** Discard an unpaid opening without accessing a retired player or delivering rewards. */
+    default void abandon() {
     }
 
     void start();
@@ -43,6 +53,9 @@ public interface Opening {
     @Nullable Cost getCost();
 
     @NotNull List<Reward> getRewards();
+    default boolean isCompletionPaid() {
+        return true;
+    }
 
     void addReward(@NotNull Reward reward);
 

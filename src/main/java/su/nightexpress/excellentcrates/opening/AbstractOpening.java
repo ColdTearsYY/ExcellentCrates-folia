@@ -20,6 +20,7 @@ import su.nightexpress.nightcore.util.placeholder.Replacer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
 public abstract class AbstractOpening implements Opening {
@@ -32,8 +33,10 @@ public abstract class AbstractOpening implements Opening {
     protected final List<Reward> rewards;
 
     protected long    tickCount;
-    protected boolean running;
+    protected volatile boolean running;
     protected boolean refundable;
+    private boolean stopped;
+    private CompletionPayment payment;
 
     public AbstractOpening(@NotNull CratesPlugin plugin, @NotNull Player player, @NotNull CrateSource source, @Nullable Cost cost) {
         this.plugin = plugin;
@@ -46,23 +49,51 @@ public abstract class AbstractOpening implements Opening {
     }
 
     @Override
-    public void start() {
-        if (this.running) return;
+    public synchronized boolean deferPayment(@NotNull BooleanSupplier charge) {
+        if (this.running || this.stopped || this.payment != null) return false;
+        this.payment = new CompletionPayment(charge);
+        return true;
+    }
 
+    @Override
+    public synchronized void abandon() {
+        if (this.stopped) return;
+        this.running = false;
+        this.stopped = true;
+        if (this.payment != null) this.payment.cancel();
+        this.onAbandon();
+    }
+
+    protected void onAbandon() {
+    }
+
+    @Override
+    public synchronized boolean isCompletionPaid() {
+        return this.payment == null || this.payment.isPaid();
+    }
+    @Override
+    public synchronized void start() {
+        if (this.running || this.stopped) return;
         this.running = true;
         this.onStart();
     }
 
     @Override
-    public void stop() {
-        if (!this.running) return;
-
+    public synchronized void stop() {
+        if (!this.running || this.stopped) return;
         this.running = false;
-        this.onStop();
+        this.stopped = true;
+        try {
+            this.onStop();
+        }
+        finally {
+            if (this.payment != null) this.payment.cancel();
+            this.plugin.getOpeningManager().removeOpening(this.player, this);
+        }
     }
 
     @Override
-    public void tick() {
+    public synchronized void tick() {
         if (!this.running) return;
 
         if (this.isCompleted()) {
@@ -99,7 +130,8 @@ public abstract class AbstractOpening implements Opening {
     protected abstract void onComplete();
 
     protected void onStop() {
-        if (this.isRefundable()) {
+        // Deferred openings have not consumed anything until successful completion.
+        if (this.payment == null && this.isRefundable()) {
             if (this.cost != null) {
                 this.cost.refundAll(this.player);
             }
@@ -108,9 +140,8 @@ public abstract class AbstractOpening implements Opening {
             }
         }
 
-        this.plugin.getOpeningManager().removeOpening(this.getPlayer());
-
         if (this.isCompleted()) {
+            if (this.payment != null && !this.payment.pay()) return;
             this.onComplete();
 
             CrateUser user = plugin.getUserManager().getOrFetch(player);

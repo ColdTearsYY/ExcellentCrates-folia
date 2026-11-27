@@ -18,14 +18,19 @@ import su.nightexpress.nightcore.manager.AbstractManager;
 import su.nightexpress.nightcore.util.FileUtil;
 
 import java.io.File;
-import java.util.*;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 public class OpeningManager extends AbstractManager<CratesPlugin> {
 
     private final Map<String, OpeningProvider> providerByIdMap;
-    private final Map<UUID, Opening>           openingByPlayerMap;
-
+    private final Map<UUID, Opening> openingByPlayerMap;
+    private volatile boolean shuttingDown;
     private final DummyProvider dummyProvider;
 
     public OpeningManager(@NotNull CratesPlugin plugin) {
@@ -39,20 +44,16 @@ public class OpeningManager extends AbstractManager<CratesPlugin> {
     protected void onLoad() {
         this.loadDefaults();
         this.loadProviders();
-
         this.addListener(new OpeningListener(this.plugin, this));
-
-        this.addTask(this::tickOpenings, 1L);
     }
 
-    @Override
     protected void onShutdown() {
-        this.getOpenings().forEach(Opening::stop);
-        this.providerByIdMap.clear();
+        this.shuttingDown = true;
+        abandonOpenings(this.openingByPlayerMap, this.plugin::error);
         this.openingByPlayerMap.clear();
+        this.providerByIdMap.clear();
     }
 
-    @NotNull
     private String getDirectoryPath(@NotNull String dirName) {
         return this.plugin.getDataFolder() + dirName;
     }
@@ -66,31 +67,24 @@ public class OpeningManager extends AbstractManager<CratesPlugin> {
         this.loadProvider("mystery", Config.DIR_OPENINGS_INVENTORY, OpeningUtils::setupMystery);
         this.loadProvider("roulette", Config.DIR_OPENINGS_INVENTORY, OpeningUtils::setupRoulette);
         this.loadProvider("storm", Config.DIR_OPENINGS_INVENTORY, OpeningUtils::setupStorm);
-
         this.loadProvider("simple_roll", Config.DIR_OPENINGS_SIMPLE_ROLL, OpeningUtils::createSimpleRoll);
-
         this.loadProvider("selective_1", Config.DIR_OPENINGS_SELECTABLE, OpeningUtils::createSelectableSingle);
         this.loadProvider("selective_3", Config.DIR_OPENINGS_SELECTABLE, OpeningUtils::createSelectableTriple);
     }
 
     public void loadProviders() {
-        // Load providers stored in the openings directory by native or externally added loaders.
         for (ProviderLoader loader : ProviderRegistry.getLoaders()) {
             this.loadProviders(loader);
         }
-
-        // Load externally added independend opening providers.
         for (OpeningProvider provider : ProviderRegistry.getProviders()) {
             this.loadProvider(provider);
         }
-
         this.plugin.info("Loaded " + this.providerByIdMap.size() + " crate openings.");
     }
 
     public void loadProviders(@NotNull ProviderLoader loader) {
         String dirName = loader.getDirectory();
         ProviderSupplier supplier = loader.getSupplier();
-
         for (File file : FileUtil.getConfigFiles(this.getDirectoryPath(dirName))) {
             this.loadProvider(file, supplier);
         }
@@ -104,11 +98,9 @@ public class OpeningManager extends AbstractManager<CratesPlugin> {
     public void loadProvider(@NotNull File file, @NotNull ProviderSupplier supplier) {
         FileConfig config = new FileConfig(file);
         String name = FileConfig.getName(file);
-
         OpeningProvider provider = supplier.supply(this.plugin, name);
         provider.load(config);
         config.saveChanges();
-
         this.loadProvider(provider);
     }
 
@@ -133,7 +125,7 @@ public class OpeningManager extends AbstractManager<CratesPlugin> {
 
     @Nullable
     public OpeningProvider getProviderById(@NotNull String id) {
-        return this.providerByIdMap.get(id.toLowerCase());
+        return this.providerByIdMap.get(id.toLowerCase(java.util.Locale.ROOT));
     }
 
     @NotNull
@@ -152,24 +144,143 @@ public class OpeningManager extends AbstractManager<CratesPlugin> {
     }
 
     public void tickOpenings() {
-        this.getOpenings().forEach(Opening::tick);
+        // Kept for addon compatibility; active openings own their entity scheduler.
     }
 
     public boolean isOpening(@NotNull Player player) {
         return this.getOpening(player) != null;
     }
 
+    public boolean isShuttingDown() {
+        return this.shuttingDown;
+    }
+
     public void stopOpening(@NotNull Player player) {
         Opening opening = this.removeOpening(player);
-        if (opening == null) return;
-
-        opening.stop();
+        if (opening != null) opening.stop();
     }
 
     @Nullable
     public Opening removeOpening(@NotNull Player player) {
         return this.openingByPlayerMap.remove(player.getUniqueId());
     }
+
+    public boolean removeOpening(@NotNull Player player, @NotNull Opening expected) {
+        return this.openingByPlayerMap.remove(player.getUniqueId(), expected);
+    }
+
+    public boolean tryStartOpening(@NotNull Player player, @NotNull Opening opening, boolean instaRoll) {
+        if (this.shuttingDown) return false;
+        UUID playerId = player.getUniqueId();
+        if (this.openingByPlayerMap.putIfAbsent(playerId, opening) != null) return false;
+
+        if (this.shuttingDown || this.openingByPlayerMap.get(playerId) != opening) {
+            this.retireOpening(playerId, opening, null);
+            return false;
+        }
+
+        try {
+            opening.start();
+            if (this.shuttingDown || this.openingByPlayerMap.get(playerId) != opening) {
+                this.retireOpening(playerId, opening, null);
+                return false;
+            }
+            if (instaRoll) opening.instaRoll();
+        }
+        catch (RuntimeException | Error exception) {
+            this.openingByPlayerMap.remove(playerId, opening);
+            abandonSafely(playerId, opening, this.plugin::error, exception);
+            throw exception;
+        }
+
+        if (!opening.isRunning()) {
+            this.openingByPlayerMap.remove(playerId, opening);
+            return opening.isCompletionPaid();
+        }
+
+        try {
+            var task = player.getScheduler().runAtFixedRate(this.plugin, scheduledTask -> {
+                if (this.openingByPlayerMap.get(playerId) != opening) {
+                    scheduledTask.cancel();
+                    return;
+                }
+                if (!tickOpeningSafely(this.openingByPlayerMap, playerId, opening, scheduledTask::cancel, this.plugin::error)) return;
+                if (!opening.isRunning()) {
+                    this.openingByPlayerMap.remove(playerId, opening);
+                    scheduledTask.cancel();
+                }
+            }, () -> this.retireOpening(playerId, opening, null), 1L, 1L);
+
+            if (task == null || this.shuttingDown || this.openingByPlayerMap.get(playerId) != opening) {
+                if (task != null) task.cancel();
+                this.retireOpening(playerId, opening, null);
+                return false;
+            }
+        }
+        catch (RuntimeException | Error failure) {
+            this.openingByPlayerMap.remove(playerId, opening);
+            abandonSafely(playerId, opening, this.plugin::error, failure);
+            this.plugin.error("Could not schedule opening ticker for player " + playerId + ": " + failure);
+            if (failure instanceof Error error) throw error;
+            return false;
+        }
+
+        return true;
+    }
+
+    private void retireOpening(@NotNull UUID playerId, @NotNull Opening opening, @Nullable Throwable failure) {
+        if (!this.openingByPlayerMap.remove(playerId, opening)) return;
+        abandonSafely(playerId, opening, this.plugin::error, failure);
+    }
+
+    public void abandonOpening(@NotNull Player player) {
+        Opening opening = this.getOpening(player);
+        if (opening != null) this.retireOpening(player.getUniqueId(), opening, null);
+    }
+
+    static void abandonOpenings(@NotNull Map<UUID, Opening> activeOpenings, @NotNull Consumer<String> errorLogger) {
+        for (Map.Entry<UUID, Opening> entry : new HashMap<>(activeOpenings).entrySet()) {
+            UUID playerId = entry.getKey();
+            Opening opening = entry.getValue();
+            if (activeOpenings.remove(playerId, opening)) abandonSafely(playerId, opening, errorLogger, null);
+        }
+    }
+
+    private static void abandonSafely(@NotNull UUID playerId, @NotNull Opening opening,
+                                      @NotNull Consumer<String> errorLogger, @Nullable Throwable primaryFailure) {
+        try {
+            opening.abandon();
+        }
+        catch (RuntimeException | Error abandonFailure) {
+            if (primaryFailure != null) primaryFailure.addSuppressed(abandonFailure);
+            errorLogger.accept("Could not abandon opening for player " + playerId + " (" + opening.getClass().getName() + "): " + abandonFailure);
+        }
+    }
+
+    static boolean tickOpeningSafely(@NotNull Map<UUID, Opening> activeOpenings, @NotNull UUID playerId,
+                                     @NotNull Opening opening, @NotNull Runnable cancelTicker,
+                                     @NotNull Consumer<String> errorLogger) {
+        try {
+            opening.tick();
+            return true;
+        }
+        catch (RuntimeException | Error failure) {
+            try {
+                cancelTicker.run();
+            }
+            catch (RuntimeException | Error cancelFailure) {
+                failure.addSuppressed(cancelFailure);
+            }
+            activeOpenings.remove(playerId, opening);
+            abandonSafely(playerId, opening, errorLogger, failure);
+            errorLogger.accept("Opening ticker failed for player " + playerId + " in " + opening.getClass().getName()
+                + "; ticker cancelled and opening abandoned. Cause: " + failure);
+            if (failure instanceof Error error) throw error;
+            return false;
+        }
+    }
+
+
 
     public boolean isOpeningAvailable(@NotNull Player player) {
         return !this.isOpening(player);
@@ -178,21 +289,13 @@ public class OpeningManager extends AbstractManager<CratesPlugin> {
     @NotNull
     public Opening createOpening(@NotNull Player player, @NotNull CrateSource source, @Nullable Cost cost) {
         Crate crate = source.getCrate();
-        OpeningProvider provider = null;
-
-        if (crate.isOpeningEnabled()) {
-            provider = this.getProviderById(crate.getOpeningId());
-        }
+        OpeningProvider provider = crate.isOpeningEnabled() ? this.getProviderById(crate.getOpeningId()) : null;
         if (provider == null) provider = this.dummyProvider;
-
         return provider.createOpening(player, source, cost);
     }
 
     public void startOpening(@NotNull Player player, @NotNull Opening opening, boolean instaRoll) {
-        this.openingByPlayerMap.putIfAbsent(player.getUniqueId(), opening);
-
-        opening.start(); // Start ticking
-
-        if (instaRoll) opening.instaRoll();
+        this.tryStartOpening(player, opening, instaRoll);
     }
+
 }

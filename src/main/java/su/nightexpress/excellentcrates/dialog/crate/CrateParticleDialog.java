@@ -250,7 +250,7 @@ public class CrateParticleDialog extends Dialog<Crate> {
             else dataParser = nbtHolder -> null;
         }
 
-        Dialogs.createAndShow(player, builder -> {
+        su.nightexpress.excellentcrates.ui.CratesUi.dialogs().createAndShow(player, builder -> {
             builder.base(DialogBases.builder(TITLE_DATA)
                 .body(DialogBodies.plainMessage(bodyLocale))
                 .inputs(inputs)

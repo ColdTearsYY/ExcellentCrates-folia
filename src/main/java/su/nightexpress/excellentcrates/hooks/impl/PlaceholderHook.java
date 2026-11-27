@@ -133,7 +133,7 @@ public class PlaceholderHook {
         @Override
         @NotNull
         public String getIdentifier() {
-            return this.plugin.getName().toLowerCase();
+            return this.plugin.getName().toLowerCase(java.util.Locale.ROOT);
         }
 
         @Override

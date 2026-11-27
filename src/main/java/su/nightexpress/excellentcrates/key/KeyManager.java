@@ -29,6 +29,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.function.Predicate;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class KeyManager extends AbstractManager<CratesPlugin> {
 
@@ -39,7 +40,7 @@ public class KeyManager extends AbstractManager<CratesPlugin> {
     public KeyManager(@NotNull CratesPlugin plugin, @NotNull DialogRegistry dialogs) {
         super(plugin);
         this.dialogs = dialogs;
-        this.keyByIdMap = new HashMap<>();
+        this.keyByIdMap = new ConcurrentHashMap<>();
     }
 
     @Override
@@ -47,7 +48,7 @@ public class KeyManager extends AbstractManager<CratesPlugin> {
         this.loadCost();
         this.loadKeys();
         this.loadDialogs();
-        this.plugin.runTask(task -> this.reportProblems()); // When everything is loaded.
+        this.plugin.runTask(this::reportProblems); // When everything is loaded.
 
         this.addListener(new KeyListener(this.plugin, this));
         this.addAsyncTask(this::saveKeys, Config.CRATE_SAVE_INTERVAL.get()); // TODO Config
@@ -133,7 +134,7 @@ public class KeyManager extends AbstractManager<CratesPlugin> {
         World world = location.getWorld();
         if (world == null) return false;
 
-        world.dropItemNaturally(location, key.getItemStack());
+        this.plugin.runTask(location, () -> world.dropItemNaturally(location, key.getItemStack()));
         return true;
     }
 
@@ -166,7 +167,7 @@ public class KeyManager extends AbstractManager<CratesPlugin> {
 
     @Nullable
     public CrateKey getKeyById(@NotNull String id) {
-        return this.keyByIdMap.get(id.toLowerCase());
+        return this.keyByIdMap.get(id.toLowerCase(java.util.Locale.ROOT));
     }
 
     @Nullable

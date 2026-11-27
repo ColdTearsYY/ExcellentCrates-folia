@@ -29,7 +29,7 @@ public class AnimationProvider implements SpinnerProvider, Writeable {
         config.getSection(path + ".Items").forEach(sId -> {
             double weight = config.getDouble(path + ".Items." + sId + ".Chance", 100D);
             NightItem item = config.getCosmeticItem(path + ".Items." + sId);
-            itemsMap.put(sId.toLowerCase(), new WeightedItem<>(item, weight));
+            itemsMap.put(sId.toLowerCase(java.util.Locale.ROOT), new WeightedItem<>(item, weight));
         });
 
         return new AnimationProvider(itemsMap);

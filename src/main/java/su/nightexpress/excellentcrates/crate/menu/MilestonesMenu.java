@@ -21,7 +21,7 @@ import su.nightexpress.nightcore.ui.menu.data.Filled;
 import su.nightexpress.nightcore.ui.menu.data.MenuFiller;
 import su.nightexpress.nightcore.ui.menu.data.MenuLoader;
 import su.nightexpress.nightcore.ui.menu.item.MenuItem;
-import su.nightexpress.nightcore.ui.menu.type.LinkedMenu;
+import su.nightexpress.excellentcrates.ui.menu.CratesLinkedMenu;
 import su.nightexpress.nightcore.util.Lists;
 import su.nightexpress.nightcore.util.NumberUtil;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
@@ -35,7 +35,7 @@ import static su.nightexpress.excellentcrates.Placeholders.*;
 import static su.nightexpress.nightcore.util.text.tag.Tags.*;
 
 @SuppressWarnings("UnstableApiUsage")
-public class MilestonesMenu extends LinkedMenu<CratesPlugin, CrateSource> implements Filled<Milestone>, ConfigBased {
+public class MilestonesMenu extends CratesLinkedMenu<CratesPlugin, CrateSource> implements Filled<Milestone>, ConfigBased {
 
     private static final String PLACEHOLDER_OPENINGS_LEFT = "%openings_left%";
 
@@ -190,8 +190,9 @@ public class MilestonesMenu extends LinkedMenu<CratesPlugin, CrateSource> implem
         ).read(config);
 
         loader.addDefaultItem(MenuItem.buildReturn(this, 22, (viewer, event) -> {
-            CrateSource source = this.getLink(viewer.getPlayer());
-            this.runNextTick(() -> plugin.getCrateManager().previewCrate(viewer.getPlayer(), source));
+            Player player = viewer.getPlayer();
+            CrateSource source = this.getLink(player);
+            this.runOnPlayerNextTick(player, () -> plugin.getCrateManager().previewCrate(player, source));
         }).setPriority(MenuItem.HIGH_PRIORITY));
 
         loader.addDefaultItem(MenuItem.buildNextPage(this, 17).setPriority(MenuItem.HIGH_PRIORITY));
@@ -202,5 +203,13 @@ public class MilestonesMenu extends LinkedMenu<CratesPlugin, CrateSource> implem
 
         loader.addDefaultItem(NightItem.fromType(Material.GRAY_STAINED_GLASS_PANE).toMenuItem()
             .setSlots(9,10,11,12,13,14,15,16,17));
+    }
+
+    private void runOnPlayerNextTick(@NotNull Player player, @NotNull Runnable callback) {
+        player.getScheduler().runDelayed(this.plugin, task -> {
+            if (!player.isOnline()) return;
+
+            callback.run();
+        }, () -> {}, 1L);
     }
 }

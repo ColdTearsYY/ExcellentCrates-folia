@@ -31,7 +31,7 @@ public class ProviderRegistry {
     }
 
     public static void registerLoader(@NotNull String directory, @NotNull ProviderSupplier supplier) {
-        LOADERS.put(directory.toLowerCase(), new ProviderLoader(directory, supplier));
+        LOADERS.put(directory.toLowerCase(java.util.Locale.ROOT), new ProviderLoader(directory, supplier));
     }
 
     public static void registerProvider(@NotNull OpeningProvider provider) {

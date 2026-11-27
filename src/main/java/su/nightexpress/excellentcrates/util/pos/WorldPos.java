@@ -23,7 +23,7 @@ public class WorldPos {
     private final int x, y, z;
     private final String worldName;
 
-    private Reference<World> worldReference;
+    private volatile Reference<World> worldReference;
 
     public WorldPos(@NotNull String worldName, @NotNull BlockPos blockPos) {
         this(worldName, blockPos.getX(), blockPos.getY(), blockPos.getZ());

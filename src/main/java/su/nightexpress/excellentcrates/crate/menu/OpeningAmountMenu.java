@@ -20,13 +20,13 @@ import su.nightexpress.nightcore.config.FileConfig;
 import su.nightexpress.nightcore.ui.menu.MenuViewer;
 import su.nightexpress.nightcore.ui.menu.data.ConfigBased;
 import su.nightexpress.nightcore.ui.menu.data.MenuLoader;
-import su.nightexpress.nightcore.ui.menu.type.LinkedMenu;
+import su.nightexpress.excellentcrates.ui.menu.CratesLinkedMenu;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 
 import static su.nightexpress.excellentcrates.Placeholders.*;
 import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.*;
 
-public class OpeningAmountMenu extends LinkedMenu<CratesPlugin, OpeningAmountMenu.Data> implements ConfigBased {
+public class OpeningAmountMenu extends CratesLinkedMenu<CratesPlugin, OpeningAmountMenu.Data> implements ConfigBased {
 
     public record Data(@NotNull CrateSource source, @Nullable Cost cost) {}
 
@@ -79,7 +79,7 @@ public class OpeningAmountMenu extends LinkedMenu<CratesPlugin, OpeningAmountMen
                 .setSlots(slots[index])
                 .setPriority(Integer.MAX_VALUE)
                 .setHandler((viewer1, event) -> {
-                    this.runNextTick(() -> {
+                    this.runOnPlayerNextTick(player, () -> {
                         player.closeInventory();
                         this.manager.multiOpenCrate(player, source, OpenOptions.empty(), cost, amount);
                     });
@@ -119,5 +119,13 @@ public class OpeningAmountMenu extends LinkedMenu<CratesPlugin, OpeningAmountMen
             .setPriority(-1)
             .setSlots(0,9,18,8,17,26)
         );
+    }
+
+    private void runOnPlayerNextTick(@NotNull Player player, @NotNull Runnable callback) {
+        player.getScheduler().runDelayed(this.plugin, task -> {
+            if (!player.isOnline()) return;
+
+            callback.run();
+        }, () -> {}, 1L);
     }
 }

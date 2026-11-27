@@ -23,7 +23,7 @@ import su.nightexpress.nightcore.locale.entry.IconLocale;
 import su.nightexpress.nightcore.ui.menu.MenuViewer;
 import su.nightexpress.nightcore.ui.menu.click.ClickResult;
 import su.nightexpress.nightcore.ui.menu.item.MenuItem;
-import su.nightexpress.nightcore.ui.menu.type.LinkedMenu;
+import su.nightexpress.excellentcrates.ui.menu.CratesLinkedMenu;
 import su.nightexpress.nightcore.util.Players;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 import su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers;
@@ -34,7 +34,7 @@ import static su.nightexpress.excellentcrates.Placeholders.*;
 import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.RED;
 import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.SOFT_YELLOW;
 
-public class KeyOptionsMenu extends LinkedMenu<CratesPlugin, CrateKey> implements LangContainer {
+public class KeyOptionsMenu extends CratesLinkedMenu<CratesPlugin, CrateKey> implements LangContainer {
 
     private static final IconLocale LOCALE_DELETE = LangEntry.iconBuilder("Editor.Button.Key.Delete")
         .accentColor(RED)
@@ -71,7 +71,8 @@ public class KeyOptionsMenu extends LinkedMenu<CratesPlugin, CrateKey> implement
         this.plugin.injectLang(this);
 
         this.addItem(MenuItem.buildReturn(this, 40, (viewer, event) -> {
-            this.runNextTick(() -> plugin.getEditorManager().openKeyList(viewer.getPlayer()));
+            Player player = viewer.getPlayer();
+            this.runOnPlayerNextTick(player, () -> plugin.getEditorManager().openKeyList(player));
         }));
 
         this.addItem(MenuItem.background(Material.BLACK_STAINED_GLASS_PANE, IntStream.range(36, 45).toArray()));
@@ -82,11 +83,12 @@ public class KeyOptionsMenu extends LinkedMenu<CratesPlugin, CrateKey> implement
         Player player = viewer.getPlayer();
         CrateKey key = this.getLink(player);
         Runnable flush = () -> this.flush(player);
+        Runnable dialogRefresh = () -> this.runOnPlayerNextTick(player, flush);
 
         viewer.addItem(NightItem.fromType(Material.NAME_TAG).localized(LOCALE_NAME)
             .replacement(replacer -> replacer.replace(key.replacePlaceholders()))
             .toMenuItem().setSlots(11).setHandler((viewer1, event) -> {
-                this.dialogs.show(player, KeyDialogs.NAME, key, flush);
+                this.dialogs.show(player, KeyDialogs.NAME, key, dialogRefresh);
             }).build()
         );
 
@@ -103,7 +105,7 @@ public class KeyOptionsMenu extends LinkedMenu<CratesPlugin, CrateKey> implement
                         if (event.isLeftClick()) {
                             key.setItemStackable(!key.isItemStackable());
                             key.markDirty();
-                            this.runNextTick(flush);
+                            this.runOnPlayerNextTick(player, flush);
                         }
                         return;
                     }
@@ -113,7 +115,7 @@ public class KeyOptionsMenu extends LinkedMenu<CratesPlugin, CrateKey> implement
                     Players.addItem(player, cursor);
                     event.getView().setCursor(null);
 
-                    this.dialogs.show(player, KeyDialogs.ITEM, new GenericItemDialog.Data<>(key, clean), flush);
+                    this.dialogs.show(player, KeyDialogs.ITEM, new GenericItemDialog.Data<>(key, clean), dialogRefresh);
                 }).build()
             );
         }
@@ -123,7 +125,7 @@ public class KeyOptionsMenu extends LinkedMenu<CratesPlugin, CrateKey> implement
             .toMenuItem().setSlots(15).setHandler((viewer1, event) -> {
                 key.setVirtual(!key.isVirtual());
                 key.markDirty();
-                this.runNextTick(flush);
+                this.runOnPlayerNextTick(player, flush);
             }).build()
         );
 
@@ -132,7 +134,7 @@ public class KeyOptionsMenu extends LinkedMenu<CratesPlugin, CrateKey> implement
                 if (event.getClick() != ClickType.DROP) return;
 
                 this.plugin.getKeyManager().delete(key);
-                this.runNextTick(() -> this.plugin.getEditorManager().openKeyList(player));
+                this.runOnPlayerNextTick(player, () -> this.plugin.getEditorManager().openKeyList(player));
             }).build()
         );
     }
@@ -149,4 +151,8 @@ public class KeyOptionsMenu extends LinkedMenu<CratesPlugin, CrateKey> implement
             event.setCancelled(false);
         }
     }
+    private void runOnPlayerNextTick(@NotNull Player player, @NotNull Runnable callback) {
+        player.getScheduler().runDelayed(this.plugin, task -> callback.run(), () -> {}, 1L);
+    }
+
 }

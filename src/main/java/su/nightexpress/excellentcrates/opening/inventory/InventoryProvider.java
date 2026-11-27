@@ -79,7 +79,7 @@ public class InventoryProvider extends AbstractProvider {
             NightItem item = config.getCosmeticItem("Content.Default." + sId + ".Item");
             int[] slots = config.getIntArray("Content.Default." + sId + ".Slots");
 
-            this.defaultItems.put(sId.toLowerCase(), item.toMenuItem().setSlots(slots).build());
+            this.defaultItems.put(sId.toLowerCase(java.util.Locale.ROOT), item.toMenuItem().setSlots(slots).build());
         });
 
         String configsPath = "Settings.RunOnLaunch";
@@ -140,7 +140,7 @@ public class InventoryProvider extends AbstractProvider {
 
     @Nullable
     public SpinnerHolder getSpinner(@NotNull String id) {
-        return this.spinners.get(id.toLowerCase());
+        return this.spinners.get(id.toLowerCase(java.util.Locale.ROOT));
     }
 
     public void addSpinner(@NotNull SpinnerHolder holder) {

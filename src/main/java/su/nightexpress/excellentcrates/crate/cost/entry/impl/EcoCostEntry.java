@@ -91,12 +91,64 @@ public class EcoCostEntry extends AbstractCostEntry<EcoCostType> {
 
     @Override
     public void take(@NotNull Player player) {
-        EconomyBridge.withdraw(player, this.currencyId, this.amount);
+        Currency currency = this.currency().orElseThrow(() -> new IllegalStateException("Unavailable currency: " + this.currencyId));
+        takeConfirmed(currency, player, this.amount);
+    }
+
+    static void takeConfirmed(@NotNull Currency currency, @NotNull Player player, double amount) {
+        if (!Double.isFinite(amount) || amount <= 0) throw new IllegalArgumentException("Cost amount must be finite and positive");
+
+        double before = currency.queryBalance(player);
+        if (!Double.isFinite(before) || before < amount) throw new IllegalStateException("Insufficient or invalid balance");
+
+        RuntimeException withdrawalFailure = null;
+        try {
+            currency.withdraw(player, amount);
+        }
+        catch (RuntimeException exception) {
+            withdrawalFailure = exception;
+        }
+
+        double after;
+        try {
+            after = currency.queryBalance(player);
+        }
+        catch (RuntimeException balanceFailure) {
+            if (withdrawalFailure != null) withdrawalFailure.addSuppressed(balanceFailure);
+            else throw balanceFailure;
+            throw withdrawalFailure;
+        }
+
+        double tolerance = Math.max(1.0E-8, Math.ulp(before) * 4);
+        double debited = before - after;
+        if (withdrawalFailure == null && debited + tolerance >= amount) return;
+
+        RuntimeException failure = withdrawalFailure == null
+            ? new IllegalStateException("Currency did not confirm withdrawal")
+            : withdrawalFailure;
+        if (debited > tolerance) {
+            try {
+                currency.deposit(player, debited);
+                double refunded = currency.queryBalance(player) - after;
+                if (refunded + tolerance < debited) {
+                    throw new IllegalStateException("Currency did not confirm withdrawal compensation");
+                }
+            }
+            catch (RuntimeException refundFailure) {
+                failure.addSuppressed(refundFailure);
+            }
+        }
+        throw failure;
     }
 
     @Override
     public void refund(@NotNull Player player) {
-        EconomyBridge.deposit(player, this.currencyId, this.amount);
+        Currency currency = this.currency().orElseThrow(() -> new IllegalStateException("Unavailable currency: " + this.currencyId));
+        double before = currency.queryBalance(player);
+        currency.deposit(player, this.amount);
+        if (currency.queryBalance(player) - before + Math.max(1.0E-8, Math.ulp(before) * 4) < this.amount) {
+            throw new IllegalStateException("Currency did not confirm refund: " + this.currencyId);
+        }
     }
 
     @NotNull

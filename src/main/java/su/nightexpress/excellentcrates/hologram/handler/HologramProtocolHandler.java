@@ -29,10 +29,6 @@ public class HologramProtocolHandler extends AbstractHologramHandler {
         this.protocolManager.sendServerPacket(player, container);
     }
 
-    private void broadcastPacket(@NotNull PacketContainer packet) {
-        this.protocolManager.broadcastServerPacket(packet);
-    }
-
     @Override
     public void sendHologramPackets(@NotNull Player player, @NotNull FakeEntity entity, boolean needSpawn, @NotNull String textLine) {
         Object component = WrappedChatComponent.fromJson(NightMessage.asJson(textLine)).getHandle();
@@ -56,11 +52,6 @@ public class HologramProtocolHandler extends AbstractHologramHandler {
     @Override
     public void sendDestroyEntityPacket(@NotNull Player player, @NotNull Set<Integer> idList) {
         this.sendPacket(player, this.createDestroyPacket(idList));
-    }
-
-    @Override
-    public void sendDestroyEntityPacket(@NotNull Set<Integer> idList) {
-        this.broadcastPacket(this.createDestroyPacket(idList));
     }
 
     @NotNull

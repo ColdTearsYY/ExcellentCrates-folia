@@ -40,7 +40,7 @@ public class DialogRegistry {
             return false;
         }
 
-        dialog.show(player, data, callback);
+        su.nightexpress.excellentcrates.ui.CratesUi.dialogs().show(player, () -> dialog.create(player, data), callback);
         return true;
     }
 }

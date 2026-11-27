@@ -1,6 +1,7 @@
 package su.nightexpress.excellentcrates.editor.crate;
 
 import org.bukkit.Material;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.MenuType;
@@ -16,11 +17,12 @@ import su.nightexpress.nightcore.locale.LangContainer;
 import su.nightexpress.nightcore.locale.LangEntry;
 import su.nightexpress.nightcore.locale.entry.IconLocale;
 import su.nightexpress.nightcore.ui.dialog.Dialog;
+import su.nightexpress.nightcore.ui.dialog.DialogManager;
 import su.nightexpress.nightcore.ui.menu.MenuViewer;
 import su.nightexpress.nightcore.ui.menu.data.Filled;
 import su.nightexpress.nightcore.ui.menu.data.MenuFiller;
 import su.nightexpress.nightcore.ui.menu.item.MenuItem;
-import su.nightexpress.nightcore.ui.menu.type.LinkedMenu;
+import su.nightexpress.excellentcrates.ui.menu.CratesLinkedMenu;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 
 import java.util.Comparator;
@@ -29,7 +31,7 @@ import java.util.stream.IntStream;
 import static su.nightexpress.excellentcrates.Placeholders.*;
 import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.SOFT_RED;
 
-public class CrateMilestonesMenu extends LinkedMenu<CratesPlugin, Crate> implements Filled<Milestone>, LangContainer {
+public class CrateMilestonesMenu extends CratesLinkedMenu<CratesPlugin, Crate> implements Filled<Milestone>, LangContainer {
 
     private static final IconLocale MILESTONE_CREATE = LangEntry.iconBuilder("Editor.Button.Milestone.Create")
         .name("New Milestone")
@@ -51,7 +53,9 @@ public class CrateMilestonesMenu extends LinkedMenu<CratesPlugin, Crate> impleme
         this.plugin.injectLang(this);
 
         this.addItem(MenuItem.buildReturn(this, 39, (viewer, event) -> {
-            this.runNextTick(() -> this.plugin.getEditorManager().openOptionsMenu(viewer.getPlayer(), this.getLink(viewer)));
+            Player player = viewer.getPlayer();
+            Crate crate = this.getLink(viewer);
+            this.runOnPlayerNextTick(player, () -> this.plugin.getEditorManager().openOptionsMenu(player, crate));
         }));
 
         this.addItem(MenuItem.buildNextPage(this, 44));
@@ -61,7 +65,7 @@ public class CrateMilestonesMenu extends LinkedMenu<CratesPlugin, Crate> impleme
             Milestone milestone = new Milestone(crate, "null", 0);
             crate.getMilestones().add(milestone);
             crate.markDirty();
-            this.runNextTick(() -> this.flush(viewer));
+            this.runOnPlayerNextTick(viewer.getPlayer(), () -> this.flush(viewer));
         });
     }
 
@@ -89,7 +93,7 @@ public class CrateMilestonesMenu extends LinkedMenu<CratesPlugin, Crate> impleme
                 if (event.isRightClick()) {
                     crate.getMilestones().remove(milestone);
                     crate.markDirty();
-                    this.runNextTick(() -> this.flush(viewer));
+                    this.runOnPlayerNextTick(viewer1.getPlayer(), () -> this.flush(viewer));
                     return;
                 }
             }
@@ -121,5 +125,10 @@ public class CrateMilestonesMenu extends LinkedMenu<CratesPlugin, Crate> impleme
     @Override
     protected void onReady(@NotNull MenuViewer viewer, @NotNull Inventory inventory) {
 
+    }
+
+    private void runOnPlayerNextTick(@NotNull Player player, @NotNull Runnable callback) {
+        player.getScheduler().runDelayed(this.plugin, task -> callback.run(), () -> {
+        }, 1L);
     }
 }

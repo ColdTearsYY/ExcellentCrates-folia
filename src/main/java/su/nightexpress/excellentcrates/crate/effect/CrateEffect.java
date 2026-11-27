@@ -34,16 +34,21 @@ public abstract class CrateEffect {
         return this == DummyEffect.INSTANCE;
     }
 
-    public void complete() {
+    public synchronized void complete() {
         this.tickCount = -10L; // Do a 0.5s pause when effect is finished.
     }
 
-    public void addTickCount() {
+    public synchronized void addTickCount() {
         this.tickCount++;
     }
 
-    public void playStep(@NotNull Location location, @NotNull UniParticle particle, @NotNull Player player) {
-        // Do not play an effect while paused.
+    public synchronized int advanceAndGetTickCount() {
+        int step = (int) this.tickCount;
+        this.tickCount = step >= this.maxSteps ? -9L : step + 1L;
+        return step;
+    }
+
+    public synchronized void playStep(@NotNull Location location, @NotNull UniParticle particle, @NotNull Player player) {
         if (this.tickCount < 0 || this.tickCount % this.tickInterval != 0) return;
 
         this.onStepPlay(LocationUtil.setCenter2D(location.clone()), particle, (int) this.tickCount, player);
@@ -51,6 +56,12 @@ public abstract class CrateEffect {
         if (this.tickCount >= this.maxSteps) {
             this.complete();
         }
+    }
+
+    public void playStep(@NotNull Location location, @NotNull UniParticle particle, int step, @NotNull Player player) {
+        if (step < 0 || step % this.tickInterval != 0) return;
+
+        this.onStepPlay(LocationUtil.setCenter2D(location.clone()), particle, step, player);
     }
 
     public abstract void onStepPlay(@NotNull Location origin, @NotNull UniParticle particle, int step, @NotNull Player player);

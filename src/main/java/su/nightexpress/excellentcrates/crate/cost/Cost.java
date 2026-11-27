@@ -35,7 +35,7 @@ public class Cost implements Writeable {
         this.setEnabled(enabled);
         this.setName(name);
         this.setIcon(icon);
-        this.entries = entries;
+        this.entries = new java.util.concurrent.CopyOnWriteArrayList<>(entries);
     }
 
     @NotNull
@@ -92,15 +92,46 @@ public class Cost implements Writeable {
     }
 
     public void takeAll(@NotNull Player player) {
-        this.entries.forEach(entry -> entry.take(player));
+        List<CostEntry> taken = new ArrayList<>();
+        try {
+            for (CostEntry entry : List.copyOf(this.entries)) {
+                // Recheck each entry after earlier debits (two entries may consume the same currency/key).
+                if (!entry.isValid() || !entry.hasEnough(player)) {
+                    throw new IllegalStateException("Insufficient or unavailable cost: " + entry);
+                }
+                entry.take(player);
+                taken.add(entry);
+            }
+        }
+        catch (RuntimeException failure) {
+            for (int index = taken.size() - 1; index >= 0; index--) {
+                try {
+                    taken.get(index).refund(player);
+                }
+                catch (RuntimeException refundFailure) {
+                    failure.addSuppressed(refundFailure);
+                }
+            }
+            throw failure;
+        }
     }
 
     public void refundAll(@NotNull Player player) {
-        this.entries.forEach(entry -> entry.refund(player));
+        RuntimeException failure = null;
+        for (int index = this.entries.size() - 1; index >= 0; index--) {
+            try {
+                this.entries.get(index).refund(player);
+            }
+            catch (RuntimeException exception) {
+                if (failure == null) failure = exception;
+                else failure.addSuppressed(exception);
+            }
+        }
+        if (failure != null) throw failure;
     }
 
     public int countMaxOpenings(@NotNull Player player) {
-        return this.entries.stream().mapToInt(entry -> entry.countPossibleOpenings(player)).max().orElse(0);
+        return this.entries.stream().mapToInt(entry -> entry.countPossibleOpenings(player)).min().orElse(0);
     }
 
     @NotNull

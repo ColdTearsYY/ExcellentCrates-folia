@@ -61,6 +61,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class CrateManager extends AbstractManager<CratesPlugin> {
 
@@ -80,11 +81,11 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
         super(plugin);
         this.dialogs = dialogs;
 
-        this.rarityByIdMap = new HashMap<>();
-        this.crateByIdMap = new HashMap<>();
-        this.crateByPosMap = new HashMap<>();
-        this.previewByIdMap = new HashMap<>();
-        this.previewCooldown = new HashMap<>();
+        this.rarityByIdMap = new ConcurrentHashMap<>();
+        this.crateByIdMap = new ConcurrentHashMap<>();
+        this.crateByPosMap = new ConcurrentHashMap<>();
+        this.previewByIdMap = new ConcurrentHashMap<>();
+        this.previewCooldown = new ConcurrentHashMap<>();
     }
 
     @Override
@@ -96,11 +97,11 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
         this.loadCrates();
         this.loadUI();
         this.loadDialogs();
-        this.plugin.runTask(task -> this.reportProblems()); // After everything is loaded.
+        this.plugin.runTask(this::reportProblems); // After everything is loaded.
 
         this.addListener(new CrateListener(this.plugin, this));
 
-        this.addAsyncTask(this::playCrateEffects, 1L);
+        this.plugin.runTaskTimer(this::playCrateEffects, 1L, 1L);
         this.addAsyncTask(this::saveCrates, Config.CRATE_SAVE_INTERVAL.get());
     }
 
@@ -173,7 +174,7 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
 
         for (FileConfig config : FileConfig.loadAll(plugin.getDataFolder() + Config.DIR_PREVIEWS, false)) {
             PreviewMenu menu = new PreviewMenu(plugin, config);
-            String id = config.getFile().getName().replace(".yml", "").toLowerCase();
+            String id = config.getFile().getName().replace(".yml", "").toLowerCase(java.util.Locale.ROOT);
             this.previewByIdMap.put(id, menu);
         }
     }
@@ -266,7 +267,7 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
 
     @Nullable
     public Rarity getRarity(@NotNull String id) {
-        return this.rarityByIdMap.get(id.toLowerCase());
+        return this.rarityByIdMap.get(id.toLowerCase(java.util.Locale.ROOT));
     }
 
     @NotNull
@@ -286,7 +287,7 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
 
     @Nullable
     public PreviewMenu getPreviewById(@NotNull String id) {
-        return this.previewByIdMap.get(id.toLowerCase());
+        return this.previewByIdMap.get(id.toLowerCase(java.util.Locale.ROOT));
     }
 
     @NotNull
@@ -328,7 +329,7 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
 
     @Nullable
     public Crate getCrateById(@NotNull String id) {
-        return this.crateByIdMap.get(id.toLowerCase());
+        return this.crateByIdMap.get(id.toLowerCase(java.util.Locale.ROOT));
     }
 
     @Nullable
@@ -349,7 +350,11 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
     }
 
     public void removeCratePositions(@NotNull Crate crate) {
-        crate.getBlockPositions().forEach(this.crateByPosMap::remove);
+        crate.getBlockPositions().forEach(pos -> this.crateByPosMap.remove(pos, crate));
+    }
+
+    public void removeCratePosition(@NotNull Crate crate, @NotNull WorldPos position) {
+        this.crateByPosMap.remove(position, crate);
     }
 
     public void addCratePositions(@NotNull Crate crate) {
@@ -434,7 +439,7 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
         World world = location.getWorld();
         if (world == null) return false;
 
-        world.dropItemNaturally(location, crate.getItemStack());
+        this.plugin.runTask(location, () -> world.dropItemNaturally(location, crate.getItemStack()));
         return true;
     }
 
@@ -565,8 +570,8 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
             return false;
         }
 
-        // Ensure the inventory item used to open a crate does still exist.
-        if (source.getItem() != null && source.getItem().getAmount() <= 0) {
+        // The opening may finish after the player moved the item; validate against the live inventory.
+        if (source.hasItem() && !this.hasPlayerCrateItem(player, crate)) {
             return false;
         }
 
@@ -607,22 +612,62 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
             return false;
         }
 
-        player.closeInventory(); // Cheat clients must die
-
         Opening opening = this.plugin.getOpeningManager().createOpening(player, source, realCost);
-
-        this.plugin.getOpeningManager().startOpening(player, opening, options.has(OpenOptions.Option.IGNORE_ANIMATION));
-
-        if (realCost != null) {
-            realCost.takeAll(player);
+        if (!opening.deferPayment(() -> !this.plugin.getOpeningManager().isShuttingDown()
+            && this.commitOpeningPayment(player, source, realCost))) {
+            this.plugin.warn("Opening provider " + opening.getClass().getName() + " does not support deferred payment; refusing crate open.");
+            return false;
         }
 
-        ItemStack item = source.getItem();
-        if (item != null) {
-            item.setAmount(item.getAmount() - 1);
+        player.closeInventory(); // Cheat clients must die
+        return this.plugin.getOpeningManager().tryStartOpening(player, opening, options.has(OpenOptions.Option.IGNORE_ANIMATION));
+    }
+
+    private boolean commitOpeningPayment(@NotNull Player player, @NotNull CrateSource source, @Nullable Cost cost) {
+        Crate crate = source.getCrate();
+        if (source.hasItem() && !this.hasPlayerCrateItem(player, crate)) {
+            return false;
+        }
+        if (cost != null && !cost.canAfford(player)) {
+            Lang.CRATE_OPEN_TOO_EXPENSIVE.message().send(player, replacer -> replacer
+                .replace(crate.replacePlaceholders())
+                .replace(Placeholders.GENERIC_COSTS, () -> cost.formatInline(", "))
+            );
+            return false;
         }
 
-        return true;
+        boolean charged = false;
+        try {
+            if (cost != null) {
+                cost.takeAll(player);
+                charged = true;
+            }
+            if (source.hasItem() && !this.consumePlayerCrateItem(player, crate)) {
+                throw new IllegalStateException("Crate item is no longer in the player's inventory.");
+            }
+            return true;
+        }
+        catch (RuntimeException exception) {
+            if (charged && cost != null) {
+                try {
+                    cost.refundAll(player);
+                }
+                catch (RuntimeException refundFailure) {
+                    exception.addSuppressed(refundFailure);
+                }
+            }
+            this.plugin.warn("Could not commit opening payment for crate '" + crate.getId() + "': " + exception.getMessage());
+            Lang.CRATE_OPEN_TOO_EXPENSIVE.message().send(player);
+            return false;
+        }
+    }
+
+    private boolean hasPlayerCrateItem(@NotNull Player player, @NotNull Crate crate) {
+        return CrateItemPayment.hasMatchingItem(player.getInventory(), item -> this.getCrateByItem(item) == crate);
+    }
+
+    private boolean consumePlayerCrateItem(@NotNull Player player, @NotNull Crate crate) {
+        return CrateItemPayment.takeOne(player.getInventory(), item -> this.getCrateByItem(item) == crate);
     }
 
     private void pushback(@NotNull Player player, @NotNull CrateSource source) {
@@ -729,26 +774,37 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
     }
 
     public void playCrateEffects() {
+        Map<CrateEffect, Integer> tickByEffect = new HashMap<>();
+        CratesRegistries.getEffects().forEach(effect -> tickByEffect.put(effect, effect.advanceAndGetTickCount()));
+
         this.getCrates().forEach(crate -> {
             if (!crate.isEffectEnabled()) return;
 
             CrateEffect effect = crate.getEffect();
-            if (effect.isDummy()) return;
+            Integer step = tickByEffect.get(effect);
+            if (step == null) return;
 
             UniParticle particle = crate.getEffectParticle();
-
             crate.getBlockPositions().forEach(worldPos -> {
-                if (!worldPos.isChunkLoaded()) return;
-
                 Location location = worldPos.toLocation();
                 if (location == null) return;
 
-                CrateUtils.getPlayersForEffects(location).forEach(player -> {
-                    effect.playStep(location, particle, player);
+                this.plugin.runTask(location, () -> {
+                    World world = location.getWorld();
+                    if (world == null || !world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) return;
+
+                    Location effectLocation = location.clone();
+                    double range = Config.CRATE_EFFECTS_VISIBILITY_DISTANCE.get();
+                    for (Player player : world.getNearbyPlayers(effectLocation, range)) {
+                        Location playerLocation = effectLocation.clone();
+                        this.plugin.runTask(player, () -> {
+                            if (CrateUtils.isInEffectRange(player, playerLocation)) {
+                                effect.playStep(playerLocation, particle, step, player);
+                            }
+                        });
+                    }
                 });
             });
         });
-
-        CratesRegistries.getEffects().forEach(CrateEffect::addTickCount);
     }
 }

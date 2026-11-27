@@ -56,7 +56,7 @@ public class MenuManager extends AbstractManager<CratesPlugin> {
 
     @Nullable
     public CratesMenu getMenuById(@NotNull String id) {
-        return this.menuMap.get(id.toLowerCase());
+        return this.menuMap.get(id.toLowerCase(java.util.Locale.ROOT));
     }
 
     @NotNull

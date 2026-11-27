@@ -16,7 +16,6 @@ import su.nightexpress.nightcore.config.ConfigValue;
 import su.nightexpress.nightcore.config.FileConfig;
 import su.nightexpress.nightcore.util.ItemNbt;
 import su.nightexpress.nightcore.util.ItemUtil;
-import su.nightexpress.nightcore.util.Players;
 import su.nightexpress.nightcore.util.placeholder.Replacer;
 import su.nightexpress.nightcore.util.problem.ProblemReporter;
 
@@ -129,7 +128,9 @@ public class ItemReward extends AbstractReward {
                 });
             }
 
-            Players.addItem(player, itemStack);
+            // Built-in rewards settle on the player's entity thread; do not queue delivery after payment.
+            player.getInventory().addItem(itemStack.clone()).values().forEach(left ->
+                player.getWorld().dropItem(player.getLocation(), left));
         });
     }
 

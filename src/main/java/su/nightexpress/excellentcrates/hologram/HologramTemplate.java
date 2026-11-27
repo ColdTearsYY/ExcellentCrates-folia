@@ -21,7 +21,7 @@ public class HologramTemplate implements Writeable {
     private final List<String> text;
 
     public HologramTemplate(@NotNull String id, @NotNull List<String> text) {
-        this.id = id.toLowerCase();
+        this.id = id.toLowerCase(java.util.Locale.ROOT);
         this.text = text;
     }
 

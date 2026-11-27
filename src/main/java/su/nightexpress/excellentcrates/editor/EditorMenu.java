@@ -1,6 +1,7 @@
 package su.nightexpress.excellentcrates.editor;
 
 import org.bukkit.Material;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.MenuType;
@@ -12,13 +13,13 @@ import su.nightexpress.nightcore.locale.LangEntry;
 import su.nightexpress.nightcore.locale.entry.IconLocale;
 import su.nightexpress.nightcore.ui.menu.MenuViewer;
 import su.nightexpress.nightcore.ui.menu.item.MenuItem;
-import su.nightexpress.nightcore.ui.menu.type.NormalMenu;
+import su.nightexpress.excellentcrates.ui.menu.CratesNormalMenu;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 
 import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.*;
 import static su.nightexpress.excellentcrates.Placeholders.*;
 
-public class EditorMenu extends NormalMenu<CratesPlugin> implements LangContainer {
+public class EditorMenu extends CratesNormalMenu<CratesPlugin> implements LangContainer {
 
     private static final IconLocale CRATES_LOCALE = LangEntry.iconBuilder("Editor.Button.Main.Crates")
         .accentColor(GREEN)
@@ -49,7 +50,8 @@ public class EditorMenu extends NormalMenu<CratesPlugin> implements LangContaine
             .toMenuItem()
             .setSlots(11)
             .setHandler((viewer1, event) -> {
-                this.runNextTick(() -> plugin.getEditorManager().openCrateList(viewer.getPlayer()));
+                Player player = viewer.getPlayer();
+                this.runOnPlayerNextTick(player, () -> plugin.getEditorManager().openCrateList(player));
             })
             .build()
         );
@@ -60,7 +62,8 @@ public class EditorMenu extends NormalMenu<CratesPlugin> implements LangContaine
             .toMenuItem()
             .setSlots(15)
             .setHandler((viewer1, event) -> {
-                this.runNextTick(() -> plugin.getEditorManager().openKeyList(viewer.getPlayer()));
+                Player player = viewer.getPlayer();
+                this.runOnPlayerNextTick(player, () -> plugin.getEditorManager().openKeyList(player));
             })
             .build()
         );
@@ -69,5 +72,10 @@ public class EditorMenu extends NormalMenu<CratesPlugin> implements LangContaine
     @Override
     protected void onReady(@NotNull MenuViewer viewer, @NotNull Inventory inventory) {
 
+    }
+
+    private void runOnPlayerNextTick(@NotNull Player player, @NotNull Runnable callback) {
+        player.getScheduler().runDelayed(this.plugin, task -> callback.run(), () -> {
+        }, 1L);
     }
 }

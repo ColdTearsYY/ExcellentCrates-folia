@@ -26,7 +26,7 @@ import su.nightexpress.nightcore.locale.entry.IconLocale;
 import su.nightexpress.nightcore.ui.menu.MenuViewer;
 import su.nightexpress.nightcore.ui.menu.click.ClickResult;
 import su.nightexpress.nightcore.ui.menu.item.MenuItem;
-import su.nightexpress.nightcore.ui.menu.type.LinkedMenu;
+import su.nightexpress.excellentcrates.ui.menu.CratesLinkedMenu;
 import su.nightexpress.nightcore.util.Players;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 
@@ -37,7 +37,7 @@ import static su.nightexpress.excellentcrates.Placeholders.GENERIC_STATE;
 import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.DARK_GRAY;
 import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.SOFT_YELLOW;
 
-public class RewardContentMenu extends LinkedMenu<CratesPlugin, ItemReward> implements LangContainer {
+public class RewardContentMenu extends CratesLinkedMenu<CratesPlugin, ItemReward> implements LangContainer {
 
     private static final IconLocale LOCALE_PLACEHOLDERS = LangEntry.iconBuilder("Editor.Button.Reward.ItemPlaceholders")
         .name("Item Placeholders")
@@ -61,7 +61,9 @@ public class RewardContentMenu extends LinkedMenu<CratesPlugin, ItemReward> impl
         this.addItem(MenuItem.background(Material.BLACK_STAINED_GLASS_PANE, IntStream.range(36, 45).toArray()));
 
         this.addItem(MenuItem.buildReturn(this, 40, (viewer, event) -> {
-            this.runNextTick(() -> plugin.getEditorManager().openRewardOptions(viewer.getPlayer(), this.getLink(viewer)));
+            Player player = viewer.getPlayer();
+            ItemReward reward = this.getLink(viewer);
+            this.runOnPlayerNextTick(player, () -> plugin.getEditorManager().openRewardOptions(player, reward));
         }));
     }
 
@@ -77,15 +79,16 @@ public class RewardContentMenu extends LinkedMenu<CratesPlugin, ItemReward> impl
         ItemReward reward = this.getLink(viewer);
         Crate crate = reward.getCrate();
         Runnable flush = () -> this.flush(player);
+        Runnable dialogRefresh = () -> this.runOnPlayerNextTick(player, flush);
 
         if (result.isInventory()) {
             if (!ItemHelper.isCustom(copy)) {
                 reward.addItem(ItemHelper.vanilla(copy));
                 crate.markDirty();
-                this.runNextTick(flush);
+                this.runOnPlayerNextTick(player, flush);
             }
             else {
-                this.dialogs.show(player, RewardDialogs.ITEM, new RewardItemDialog.Data(reward, copy), flush);
+                this.dialogs.show(player, RewardDialogs.ITEM, new RewardItemDialog.Data(reward, copy), dialogRefresh);
             }
         }
         else {
@@ -100,7 +103,7 @@ public class RewardContentMenu extends LinkedMenu<CratesPlugin, ItemReward> impl
             reward.getItems().remove(index);
             crate.markDirty();
             clicked.setAmount(0);
-            this.runNextTick(flush);
+            this.runOnPlayerNextTick(player, flush);
         }
     }
 
@@ -114,7 +117,7 @@ public class RewardContentMenu extends LinkedMenu<CratesPlugin, ItemReward> impl
             .toMenuItem().setSlots(4).setHandler((viewer1, event) -> {
                 reward.setAllowItemPlaceholders(!reward.isAllowItemPlaceholders());
                 reward.getCrate().markDirty();
-                this.runNextTick(() -> this.flush(player));
+                this.runOnPlayerNextTick(player, () -> this.flush(player));
             }).build()
         );
     }
@@ -130,4 +133,8 @@ public class RewardContentMenu extends LinkedMenu<CratesPlugin, ItemReward> impl
             inventory.setItem(slot, items.get(index).getItemStack());
         }
     }
+    private void runOnPlayerNextTick(@NotNull Player player, @NotNull Runnable callback) {
+        player.getScheduler().runDelayed(this.plugin, task -> callback.run(), () -> {}, 1L);
+    }
+
 }

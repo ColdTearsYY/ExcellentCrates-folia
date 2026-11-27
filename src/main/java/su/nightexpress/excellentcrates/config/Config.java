@@ -254,7 +254,7 @@ public class Config {
 
     @Nullable
     public static HologramTemplate getHologramTemplate(@NotNull String id) {
-        return CRATE_HOLOGRAM_TEMPLATES.get().get(id.toLowerCase());
+        return CRATE_HOLOGRAM_TEMPLATES.get().get(id.toLowerCase(java.util.Locale.ROOT));
     }
 
     public static boolean isCrateInAirBlocksAllowed() {

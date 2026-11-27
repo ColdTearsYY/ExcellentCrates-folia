@@ -24,7 +24,7 @@ public class OpeningListener extends AbstractListener<CratesPlugin> {
 
     @EventHandler(priority = EventPriority.NORMAL)
     public void onQuit(PlayerQuitEvent event) {
-        this.manager.stopOpening(event.getPlayer());
+        this.manager.abandonOpening(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.NORMAL)
@@ -40,6 +40,11 @@ public class OpeningListener extends AbstractListener<CratesPlugin> {
     public void onInvOpeningClose(InventoryCloseEvent event) {
         Player player = (Player) event.getPlayer();
         Opening opening = this.manager.getOpening(player);
+        if (event.getReason() == InventoryCloseEvent.Reason.DISCONNECT
+            || event.getReason() == InventoryCloseEvent.Reason.DEATH) {
+            this.manager.abandonOpening(player);
+            return;
+        }
         if (!(opening instanceof InventoryOpening inventoryOpening)) return;
 
         if (inventoryOpening.isLaunched() && !opening.isCompleted()) {

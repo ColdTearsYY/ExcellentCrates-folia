@@ -25,7 +25,7 @@ import su.nightexpress.nightcore.locale.entry.IconLocale;
 import su.nightexpress.nightcore.ui.menu.MenuViewer;
 import su.nightexpress.nightcore.ui.menu.click.ClickResult;
 import su.nightexpress.nightcore.ui.menu.item.MenuItem;
-import su.nightexpress.nightcore.ui.menu.type.LinkedMenu;
+import su.nightexpress.excellentcrates.ui.menu.CratesLinkedMenu;
 import su.nightexpress.nightcore.util.Players;
 import su.nightexpress.nightcore.util.StringUtil;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
@@ -37,7 +37,7 @@ import java.util.stream.IntStream;
 import static su.nightexpress.excellentcrates.Placeholders.*;
 import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.*;
 
-public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements LangContainer {
+public class CrateOptionsMenu extends CratesLinkedMenu<CratesPlugin, Crate> implements LangContainer {
 
     private static final IconLocale LOCALE_DELETE = LangEntry.iconBuilder("Editor.Button.Crate.Delete").accentColor(RED).name("Delete Crate")
         .appendInfo("Permanently deletes the crate.").br()
@@ -169,7 +169,8 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
         this.plugin.injectLang(this);
 
         this.addItem(MenuItem.buildReturn(this, 49, (viewer, event) -> {
-            this.runNextTick(() -> this.plugin.getEditorManager().openCrateList(viewer.getPlayer()));
+            Player player = viewer.getPlayer();
+            this.runOnPlayerNextTick(player, () -> this.plugin.getEditorManager().openCrateList(player));
         }));
 
         this.addItem(MenuItem.background(Material.BLACK_STAINED_GLASS_PANE, IntStream.range(45, 54).toArray()));
@@ -181,12 +182,13 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
         Player player = viewer.getPlayer();
         Crate crate = this.getLink(player);
         Runnable flush = () -> this.flush(player);
+        Runnable dialogRefresh = () -> this.runOnPlayerNextTick(player, flush);
 
         viewer.addItem(NightItem.fromType(Material.NAME_TAG)
             .localized(LOCALE_NAME)
             .replacement(replacer -> replacer.replace(crate.replacePlaceholders()))
             .toMenuItem().setSlots(10).setHandler((viewer1, event) -> {
-                this.dialogs.show(player, CrateDialogs.CRATE_NAME, crate, flush);
+                this.dialogs.show(player, CrateDialogs.CRATE_NAME, crate, dialogRefresh);
             }).build()
         );
 
@@ -194,7 +196,7 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
             .localized(LOCALE_DESCRIPTION)
             .replacement(replacer -> replacer.replace(crate.replacePlaceholders()))
             .toMenuItem().setSlots(11).setHandler((viewer1, event) -> {
-                this.dialogs.show(player, CrateDialogs.CRATE_DESCRIPTION, crate, flush);
+                this.dialogs.show(player, CrateDialogs.CRATE_DESCRIPTION, crate, dialogRefresh);
             }).build()
         );
 
@@ -210,7 +212,7 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
                     if (event.isLeftClick()) {
                         crate.setItemStackable(!crate.isItemStackable());
                         crate.markDirty();
-                        this.runNextTick(flush);
+                        this.runOnPlayerNextTick(player, flush);
                     }
                     return;
                 }
@@ -219,7 +221,7 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
                 ItemStack clean = CrateUtils.removeCrateTags(new ItemStack(cursor));
                 Players.addItem(player, cursor);
                 event.getView().setCursor(null);
-                this.dialogs.show(player, CrateDialogs.CRATE_ITEM, new CrateItemDialog.Data<>(crate, clean), flush);
+                this.dialogs.show(player, CrateDialogs.CRATE_ITEM, new CrateItemDialog.Data<>(crate, clean), dialogRefresh);
             }).build()
         );
 
@@ -230,7 +232,7 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
                 .replace(GENERIC_VALUE, crate::getPreviewId)
             )
             .toMenuItem().setSlots(13).setHandler((viewer1, event) -> {
-                this.dialogs.show(player, CrateDialogs.CRATE_PREVIEW, crate, flush);
+                this.dialogs.show(player, CrateDialogs.CRATE_PREVIEW, crate, dialogRefresh);
             }).build()
         );
 
@@ -241,7 +243,7 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
                 .replace(GENERIC_VALUE, crate::getOpeningId)
             )
             .toMenuItem().setSlots(14).setHandler((viewer1, event) -> {
-                this.dialogs.show(player, CrateDialogs.CRATE_OPENING, crate, flush);
+                this.dialogs.show(player, CrateDialogs.CRATE_OPENING, crate, dialogRefresh);
             }).build()
         );
 
@@ -253,12 +255,12 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
                     crate.removeHologram();
                     crate.clearBlockPositions();
                     crate.markDirty();
-                    this.runNextTick(flush);
+                    this.runOnPlayerNextTick(player, flush);
                     return;
                 }
 
                 this.plugin.getCrateManager().giveLinkTool(player, crate);
-                this.runNextTick(player::closeInventory);
+                this.runOnPlayerNextTick(player, player::closeInventory);
             }).build()
         );
 
@@ -268,14 +270,15 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
             .toMenuItem().setSlots(16).setHandler((viewer1, event) -> {
                 crate.setPushbackEnabled(!crate.isPushbackEnabled());
                 crate.markDirty();
-                this.runNextTick(flush);
+                this.runOnPlayerNextTick(player, flush);
             }).build()
         );
 
         viewer.addItem(NightItem.fromType(Material.TRIAL_KEY)
             .localized(LOCALE_COST_OPTIONS)
             .toMenuItem().setSlots(28).setHandler((viewer1, event) -> {
-                this.runNextTick(() -> plugin.getEditorManager().openCosts(viewer.getPlayer(), crate));
+                Player viewerPlayer = viewer.getPlayer();
+                this.runOnPlayerNextTick(viewerPlayer, () -> plugin.getEditorManager().openCosts(viewerPlayer, crate));
             }).build()
         );
 
@@ -288,7 +291,7 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
             .toMenuItem().setSlots(29).setHandler((viewer1, event) -> {
                 crate.setPermissionRequired(!crate.isPermissionRequired());
                 crate.markDirty();
-                this.runNextTick(flush);
+                this.runOnPlayerNextTick(player, flush);
             }).build()
         );
 
@@ -304,7 +307,7 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
                 .replace(GENERIC_AMOUNT, () -> String.valueOf(crate.getOpeningLimitAmount()))
             )
             .toMenuItem().setSlots(30).setHandler((viewer1, event) -> {
-                this.dialogs.show(player, CrateDialogs.CRATE_OPENING_LIMITS, crate, flush);
+                this.dialogs.show(player, CrateDialogs.CRATE_OPENING_LIMITS, crate, dialogRefresh);
             }).build()
         );
 
@@ -314,7 +317,7 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
                 .replace(GENERIC_TYPE, () -> StringUtil.capitalizeUnderscored(crate.getEffectType()))
                 .replace(GENERIC_VALUE, () -> Lang.PARTICLE.getLocalized(crate.getEffectParticle().getParticle())))
             .toMenuItem().setSlots(31).setHandler((viewer1, event) -> {
-                this.dialogs.show(player, CrateDialogs.CRATE_EFFECT, crate, flush);
+                this.dialogs.show(player, CrateDialogs.CRATE_EFFECT, crate, dialogRefresh);
             }).build()
         );
 
@@ -327,7 +330,7 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
                     .replace(GENERIC_VALUE, crate::getHologramTemplateId)
                 )
                 .toMenuItem().setSlots(32).setHandler((viewer1, event) -> {
-                    this.dialogs.show(player, CrateDialogs.CRATE_HOLOGRAM, crate, flush);
+                    this.dialogs.show(player, CrateDialogs.CRATE_HOLOGRAM, crate, dialogRefresh);
                 }).build()
             );
         }
@@ -339,7 +342,8 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
                 .replace(GENERIC_AMOUNT, () -> CoreLang.formatEntry(String.valueOf(crate.countRewards()), crate.countRewards() > 0))
             )
             .toMenuItem().setSlots(33).setHandler((viewer1, event) -> {
-                this.runNextTick(() -> this.plugin.getEditorManager().openRewardList(viewer.getPlayer(), crate));
+                Player viewerPlayer = viewer.getPlayer();
+                this.runOnPlayerNextTick(viewerPlayer, () -> this.plugin.getEditorManager().openRewardList(viewerPlayer, crate));
             }).build()
         );
 
@@ -351,7 +355,8 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
                 )
                 .toMenuItem().setSlots(34).setHandler((viewer1, event) -> {
                     // TODO crate.setMilestonesRepeatable(!crate.isMilestonesRepeatable());
-                    this.runNextTick(() -> this.plugin.getEditorManager().openMilestones(viewer.getPlayer(), crate));
+                    Player viewerPlayer = viewer.getPlayer();
+                    this.runOnPlayerNextTick(viewerPlayer, () -> this.plugin.getEditorManager().openMilestones(viewerPlayer, crate));
                 }).build()
             );
         }
@@ -362,7 +367,7 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
                 if (event.getClick() != ClickType.DROP) return;
 
                 this.plugin.getCrateManager().delete(crate);
-                this.runNextTick(() -> this.plugin.getEditorManager().openCrateList(player));
+                this.runOnPlayerNextTick(player, () -> this.plugin.getEditorManager().openCrateList(player));
             }).build()
         );
 
@@ -373,7 +378,7 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
                 .replace(GENERIC_AMOUNT, () -> String.valueOf(crate.getPostOpenCommands().size()))
             )
             .toMenuItem().setSlots(40).setHandler((viewer1, event) -> {
-                this.dialogs.show(player, CrateDialogs.CRATE_POST_OPEN_COMMANDS, crate, flush);
+                this.dialogs.show(player, CrateDialogs.CRATE_POST_OPEN_COMMANDS, crate, dialogRefresh);
             }).build()
         );
     }
@@ -389,5 +394,10 @@ public class CrateOptionsMenu extends LinkedMenu<CratesPlugin, Crate> implements
         if (result.isInventory() && !event.isShiftClick()) {
             event.setCancelled(false);
         }
+    }
+
+    private void runOnPlayerNextTick(@NotNull Player player, @NotNull Runnable callback) {
+        player.getScheduler().runDelayed(this.plugin, task -> callback.run(), () -> {
+        }, 1L);
     }
 }

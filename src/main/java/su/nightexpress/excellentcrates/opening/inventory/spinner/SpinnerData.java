@@ -25,7 +25,7 @@ public class SpinnerData implements Writeable {
                        int spinDelay,
                        @NotNull List<SpinStep> spinSteps,
                        @Nullable NightSound sound) {
-        this.spinnerId = spinnerId.toLowerCase();
+        this.spinnerId = spinnerId.toLowerCase(java.util.Locale.ROOT);
         this.mode = mode;
         this.slots = slots;
         this.spinDelay = spinDelay;

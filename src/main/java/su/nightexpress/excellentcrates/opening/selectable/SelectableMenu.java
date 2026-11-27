@@ -20,7 +20,7 @@ import su.nightexpress.nightcore.ui.menu.data.MenuLoader;
 import su.nightexpress.nightcore.ui.menu.item.ItemHandler;
 import su.nightexpress.nightcore.ui.menu.item.ItemOptions;
 import su.nightexpress.nightcore.ui.menu.item.MenuItem;
-import su.nightexpress.nightcore.ui.menu.type.LinkedMenu;
+import su.nightexpress.excellentcrates.ui.menu.CratesLinkedMenu;
 import su.nightexpress.nightcore.util.Lists;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 import su.nightexpress.nightcore.util.placeholder.Replacer;
@@ -34,7 +34,7 @@ import java.util.stream.IntStream;
 import static su.nightexpress.excellentcrates.Placeholders.*;
 import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.*;
 
-public class SelectableMenu extends LinkedMenu<CratesPlugin, SelectableOpening> implements ConfigBased, Filled<Reward> {
+public class SelectableMenu extends CratesLinkedMenu<CratesPlugin, SelectableOpening> implements ConfigBased, Filled<Reward> {
 
     private int[]        rewardSlots;
     private String       rewardName;
@@ -84,7 +84,7 @@ public class SelectableMenu extends LinkedMenu<CratesPlugin, SelectableOpening> 
                     opening.addSelectedReward(reward);
                     this.selectSound.play(player);
                 }
-                this.runNextTick(() -> this.flush(viewer));
+                this.runOnPlayerNextTick(player, () -> this.flush(viewer1));
             })
             .build();
     }
@@ -227,5 +227,13 @@ public class SelectableMenu extends LinkedMenu<CratesPlugin, SelectableOpening> 
             .setPriority(1)
             .setHandler(ItemHandler.forClose(this))
         );
+    }
+
+    private void runOnPlayerNextTick(@NotNull Player player, @NotNull Runnable callback) {
+        player.getScheduler().runDelayed(this.plugin, task -> {
+            if (!player.isOnline()) return;
+
+            callback.run();
+        }, () -> {}, 1L);
     }
 }

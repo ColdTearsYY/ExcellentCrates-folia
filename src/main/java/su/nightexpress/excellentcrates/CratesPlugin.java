@@ -33,6 +33,7 @@ import java.util.function.Consumer;
 public class CratesPlugin extends NightPlugin {
 
     private final List<CratesAddon> addons = new ArrayList<>();
+    private volatile boolean stopping;
 
     private DialogRegistry dialogRegistry;
 
@@ -76,6 +77,8 @@ public class CratesPlugin extends NightPlugin {
     public void enable() {
         this.crateLogger = new CrateLogger(this);
         this.dialogRegistry = new DialogRegistry(this);
+
+        su.nightexpress.excellentcrates.ui.CratesUi.start(this);
 
         ProviderRegistry.load();
         CratesRegistries.load(this);
@@ -121,7 +124,19 @@ public class CratesPlugin extends NightPlugin {
     }
 
     @Override
+    public void reload() {
+        this.warn("Folia hot reload is disabled. Stop the server fully and restart it to reload ExcellentCrates.");
+    }
+
+    @Override
+    public void doReload(@NotNull org.bukkit.command.CommandSender sender) {
+        sender.sendMessage("Folia hot reload is disabled. Stop the server fully and restart it to reload ExcellentCrates.");
+    }
+
+    @Override
     public void disable() {
+        this.stopping = true;
+        su.nightexpress.excellentcrates.ui.CratesUi.shutdown();
         if (this.editorManager != null) this.editorManager.shutdown();
         if (this.openingManager != null) this.openingManager.shutdown();
         if (this.keyManager != null) this.keyManager.shutdown();
@@ -177,6 +192,10 @@ public class CratesPlugin extends NightPlugin {
     @NotNull
     public CrateLogger getCrateLogger() {
         return this.crateLogger;
+    }
+
+    public boolean isStopping() {
+        return this.stopping;
     }
 
     @NotNull
