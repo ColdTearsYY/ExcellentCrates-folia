@@ -66,6 +66,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class CrateManager extends AbstractManager<CratesPlugin> {
 
     private final DialogRegistry dialogs;
+    private final long generation;
 
     private final Map<String, Rarity>      rarityByIdMap;
     private final Map<String, Crate>       crateByIdMap;
@@ -79,6 +80,7 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
 
     public CrateManager(@NotNull CratesPlugin plugin, @NotNull DialogRegistry dialogs) {
         super(plugin);
+        this.generation = plugin.reloadGate().generation();
         this.dialogs = dialogs;
 
         this.rarityByIdMap = new ConcurrentHashMap<>();
@@ -101,13 +103,15 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
 
         this.addListener(new CrateListener(this.plugin, this));
 
-        this.plugin.runTaskTimer(this::playCrateEffects, 1L, 1L);
-        this.addAsyncTask(this::saveCrates, Config.CRATE_SAVE_INTERVAL.get());
+        this.addTask(this.plugin.guardContent(this::playCrateEffects), 1L);
+        this.addAsyncTask(this.plugin.guardContent(() -> {
+            if (this.plugin.reloadGate().acceptsNewOperations()) this.saveCrates();
+        }), Config.CRATE_SAVE_INTERVAL.get());
     }
 
     @Override
     protected void onShutdown() {
-        this.saveCrates();
+        if (!this.plugin.isReloading()) this.saveCrates();
 
         if (this.milestonesMenu != null) this.milestonesMenu.clear();
 
@@ -439,7 +443,8 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
         World world = location.getWorld();
         if (world == null) return false;
 
-        this.plugin.runTask(location, () -> world.dropItemNaturally(location, crate.getItemStack()));
+        ItemStack snapshot = crate.getItemStack().clone();
+        org.bukkit.Bukkit.getRegionScheduler().run(this.plugin, location, task -> world.dropItemNaturally(location, snapshot));
         return true;
     }
 
@@ -469,6 +474,7 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
     }
 
     public void interactCrate(@NotNull Player player, @NotNull Crate crate, @NotNull InteractType action, @Nullable ItemStack item, @Nullable Block block) {
+        if (!this.plugin.reloadGate().acceptsNewOperations()) return;
         CrateSource source = new CrateSource(crate, item, block);
 
         if (action == InteractType.CRATE_PREVIEW) {
@@ -480,6 +486,7 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
     }
 
     public void preOpenCrate(@NotNull Player player, @NotNull CrateSource source) {
+        if (!this.plugin.reloadGate().acceptsNewOperations()) return;
         Crate crate = source.getCrate();
 
         // Check if it's possible for a player to open crates.
@@ -560,6 +567,11 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
     }
 
     public boolean openCrate(@NotNull Player player, @NotNull CrateSource source, @NotNull OpenOptions options, @Nullable Cost cost) {
+        return this.plugin.reloadGate().call(this.generation, () -> this.openCrateNow(player, source, options, cost));
+    }
+
+    private boolean openCrateNow(@NotNull Player player, @NotNull CrateSource source, @NotNull OpenOptions options, @Nullable Cost cost) {
+        if (!this.plugin.reloadGate().acceptsNewOperations() || this.getCrateById(source.getCrate().getId()) != source.getCrate()) return false;
         Crate crate = source.getCrate();
         CrateUser user = plugin.getUserManager().getOrFetch(player);
         UserCrateData userCrate = user.getCrateData(crate);
@@ -709,11 +721,18 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
         globalData.setDirty(true);
 
         if (reward.isBroadcast()) {
-            Lang.CRATE_OPEN_REWARD_BROADCAST.message().broadcast(replacer -> replacer
+            var message = Lang.CRATE_OPEN_REWARD_BROADCAST.message();
+            String rendered = su.nightexpress.nightcore.util.placeholder.Replacer.create()
                 .replace(Placeholders.forPlayerWithPAPI(player))
                 .replace(crate.replacePlaceholders())
-                .replace(reward.replacePlaceholders())
-            );
+                .replace(reward.replacePlaceholders()).apply(message.getText());
+            if (!message.isSilent()) {
+                for (Player receiver : org.bukkit.Bukkit.getOnlinePlayers()) {
+                    receiver.getScheduler().execute(this.plugin,
+                        () -> message.send(receiver, replacer -> replacer.replace(message.getText(), rendered)), null, 1L);
+                }
+                message.send(org.bukkit.Bukkit.getConsoleSender(), replacer -> replacer.replace(message.getText(), rendered));
+            }
         }
 
         this.addRollCount(player, reward);
@@ -774,6 +793,7 @@ public class CrateManager extends AbstractManager<CratesPlugin> {
     }
 
     public void playCrateEffects() {
+        if (!this.plugin.reloadGate().acceptsNewOperations()) return;
         Map<CrateEffect, Integer> tickByEffect = new HashMap<>();
         CratesRegistries.getEffects().forEach(effect -> tickByEffect.put(effect, effect.advanceAndGetTickCount()));
 

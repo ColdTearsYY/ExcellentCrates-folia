@@ -51,12 +51,14 @@ public class KeyManager extends AbstractManager<CratesPlugin> {
         this.plugin.runTask(this::reportProblems); // When everything is loaded.
 
         this.addListener(new KeyListener(this.plugin, this));
-        this.addAsyncTask(this::saveKeys, Config.CRATE_SAVE_INTERVAL.get()); // TODO Config
+        this.addAsyncTask(this.plugin.guardContent(() -> {
+            if (this.plugin.reloadGate().acceptsNewOperations()) this.saveKeys();
+        }), Config.CRATE_SAVE_INTERVAL.get());
     }
 
     @Override
     protected void onShutdown() {
-        this.saveKeys();
+        if (!this.plugin.isReloading()) this.saveKeys();
         this.keyByIdMap.clear();
     }
 
@@ -134,7 +136,8 @@ public class KeyManager extends AbstractManager<CratesPlugin> {
         World world = location.getWorld();
         if (world == null) return false;
 
-        this.plugin.runTask(location, () -> world.dropItemNaturally(location, key.getItemStack()));
+        ItemStack snapshot = key.getItemStack().clone();
+        org.bukkit.Bukkit.getRegionScheduler().run(this.plugin, location, task -> world.dropItemNaturally(location, snapshot));
         return true;
     }
 

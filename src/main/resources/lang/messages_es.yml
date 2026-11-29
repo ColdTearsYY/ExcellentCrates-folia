@@ -49,7 +49,7 @@ Command:
       Usage: '[jugador]'
       Format:
         List:
-          - <noprefix>
+          - '[prefix="false"]'
           - ' '
           - '<lyellow><b>Llaves Virtuales de %player_name%: </b></lyellow>'
           - '%entry%'
@@ -79,44 +79,44 @@ Crate:
   Open:
     Error:
       InventorySpace:
-        - <output:'titles:20:80:20'><sound:'entity_villager_no'>
+        - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
         - <lred><b>Ups!</b></lred>
         - <lgray>Limpia los espacios del inventario para abrir la crate!</lgray>
       Cooldown:
         Temporary:
-          - <output:'titles:20:80:20'><sound:'entity_villager_no'>
+          - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
           - <lred><b>Tiempo de espera de la crate!</b></lred>
           - <lgray>Puedes abrirlo en <lred>%time%</lred></lgray>
         OneTimed:
-          - <output:'titles:20:80:20'><sound:'entity_villager_no'>
+          - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
           - <lred><b>Ups!</b></lred>
           - <lgray>Ya has abierto esta crate de una sola vez!</lgray>
       NoKey:
-        - <output:'titles:20:80:20'><sound:'entity_villager_no'>
+        - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
         - <lred><b>Ups!</b></lred>
         - <lgray>No tienes una llave para esta crate!</lgray>
       NoHoldKey:
-        - <output:'titles:20:80:20'><sound:'entity_villager_no'>
+        - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
         - <lred><b>Ups!</b></lred>
         - <lgray>Debes sostener una llave para abrir la crate!</lgray>
       NoRewards:
-        - <output:'titles:20:80:20'><sound:'entity_villager_no'>
+        - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
         - <red><b>Ups!</b></red>
         - <lgray>No hay recompensas para ti! Intenta más tarde.</lgray>
       CantAfford:
-        - <output:'titles:20:80:20'><sound:'entity_villager_no'>
+        - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
         - <lred><b>Ups!</b></lred>
         - <lgray>Necesitas <lred>%amount%</lred> para abrirlo!</lgray>
       Already:
-        - <output:'titles:20:80:20'><sound:'entity_villager_no'>
+        - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
         - <red><b>Ups!</b></red>
         - <lgray>Ya estás abriendo una crate!</lgray>
     Reward:
       Info:
-        - <noprefix>
+        - '[prefix="false"]'
         - <lgray>Ganaste <lgreen>%reward_name%</lgreen> de la <lgreen>%crate_name%</lgreen>!</lgray>
       Broadcast:
-        - <noprefix><sound:'block_note_block_bell'>
+        - '[prefix="false",sound="minecraft:block.note_block.bell;0.8;1.0"]'
         - ' '
         - ''
         - <lgray>El jugador <lgreen>%player_name%</lgreen> acaba de ganar <lgreen>%reward_name%</lgreen> de <lgreen>%crate_name%</lgreen>!</lgray>
@@ -126,8 +126,7 @@ Crate:
         - ' '
     Milestone:
       Completed:
-        - <noprefix>
-        - <sound:'entity_player_levelup'>
+        - '[prefix="false",sound="minecraft:entity.player.levelup;0.8;1.0"]'
         - <lgray>Completaste el hito de <lgreen>%milestone_openings% Aperturas </lgreen> y obtuviste <lgreen>%reward_name%</lgreen> como recompensa!</lgray>
   Error:
     Invalid: <lred>Crate inválida!</lred>

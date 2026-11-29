@@ -104,7 +104,6 @@ public class KeyListMenu extends CratesLinkedMenu<CratesPlugin, KeyManager> impl
 
     }
     private void runOnPlayerNextTick(@NotNull Player player, @NotNull Runnable callback) {
-        player.getScheduler().runDelayed(this.plugin, task -> callback.run(), () -> {
-        }, 1L);
+        su.nightexpress.excellentcrates.ui.CratesUi.menus().executeOnOwnerDelayed(player, callback, 1L);
     }
 }

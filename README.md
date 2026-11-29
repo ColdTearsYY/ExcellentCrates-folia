@@ -47,16 +47,24 @@
 
 ## System Requirements
 - Server software: Folia 1.21.11 (Java 21 or above). The isolated runtime checks used Folia build 14.
-- Required dependency: NightCore 2.16.7. Release `6.6.1-folia.2` uses its new ItemBridge API. Download [NightCore 2.16.7](https://modrinth.com/plugin/nightcore/version/2.16.7) and see [validation details](docs/folia-validation.md).
+- Required dependency: NightCore 2.16.7. Release `6.6.1-folia.3` uses its new ItemBridge API. Download [NightCore 2.16.7](https://modrinth.com/plugin/nightcore/version/2.16.7) and see [validation details](docs/folia-validation.md).
 - Optional dependencies: PacketEvents or ProtocolLib for crate holograms. Runtime checks used PacketEvents 2.14.0.
 - Built-in menus, chat input and native dialogs use this fork's player-owned session runtime. Native dialog actions receive a unique token on each display, so late responses cannot act on a replacement dialog.
 - Openings charge at completion. Built-in item rewards are delivered on the same player thread. Unfinished openings are abandoned on disconnect and shutdown.
 - SQL writes use an ordered queue with checked transactions, revision-aware acknowledgements and a bounded shutdown drain.
-- Use a full server stop and restart for updates or configuration reloads. Hot reload is disabled.
-- Validation: Java 21 clean packaging, 69 automated tests, and isolated Folia item/UI/opening/hologram/shutdown checks. See [tested scenarios and limits](docs/folia-validation.md). Addons, external economy providers and other server versions need their own compatibility checks.
-- Upgrade: back up the plugin configuration, fully stop the server, replace the old ExcellentCrates and NightCore JARs, then start it again. Existing item data is read automatically; legacy crate/key references are migrated on load. Keep the backup if you need to return to an older release.
+- Use `/crates reload` for supported configuration and content changes. Active openings may finish for up to 30 seconds; the reload then closes old plugin interfaces and rebuilds content while retaining player data and database connections. See the reload rules below.
+- Validation: Java 21 clean packaging and 87 automated tests. Runtime scenarios and their release versions are listed in [tested scenarios and limits](docs/folia-validation.md).
+- Upgrade: back up the plugin configuration, fully stop the server, replace the old ExcellentCrates and NightCore JARs, then start it again. Existing item data is read automatically; legacy crate/key references and old message tags are migrated on load. Changed language files retain a `.legacy-tags.backup` copy. Keep backups for a downgrade.
 
 - Forge Supported: No
+
+## Configuration reload
+
+After installing this release with a full restart, `/crates reload` applies language, common configuration, crate/key definitions, rewards, menus, animations and holograms. Reward broadcasts send text and sound on each recipient's Folia thread. Existing `messages_*.yml` and `lang_*.yml` files are repaired automatically when they contain legacy message parameters such as `<sound:'block_note_block_bell'>`.
+
+Close editors and let pending edits save before changing YAML files. A reload rejects malformed YAML, unsaved editor changes and changes to `Database.*`, `UserData.*`, `Data.*` or command aliases. Those startup settings and installed ExcellentCrates addons require a full restart. Replacing plugin JARs also requires a full restart; use the plugin's `/crates reload` command for supported content changes.
+
+During a reload, new crate operations pause and existing openings can settle. If an opening or callback is still active after 30 seconds, the request is cancelled and the old configuration continues running. Once the switch starts, an unexpected failure leaves crate operations paused; fix the logged problem and restart the server. This release does not promise rollback after a partial module replacement.
 
 ## Links
 - [SpigotMC](https://spigotmc.org/resources/48732/)

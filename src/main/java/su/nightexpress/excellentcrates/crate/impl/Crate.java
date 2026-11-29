@@ -581,6 +581,8 @@ public class Crate implements ConfigBacked {
         return this.getCosts().stream().filter(Cost::isEnabled).mapToInt(cost -> cost.countMaxOpenings(player)).max().orElse(-1);
     }
 
+    public boolean isDirty() { return this.dirty.get(); }
+
     public void markDirty() {
         this.dirty.set(true);
     }

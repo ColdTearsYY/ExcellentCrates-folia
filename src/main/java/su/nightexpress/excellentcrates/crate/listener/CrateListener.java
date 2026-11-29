@@ -36,11 +36,13 @@ import java.util.stream.Stream;
 public class CrateListener extends AbstractListener<CratesPlugin> {
 
     private final CrateManager manager;
+    private final long generation;
     private final Set<UUID> adventureFix;
 
     public CrateListener(@NotNull CratesPlugin plugin, @NotNull CrateManager manager) {
         super(plugin);
         this.manager = manager;
+        this.generation = plugin.reloadGate().generation();
         this.adventureFix = java.util.concurrent.ConcurrentHashMap.newKeySet();
     }
 
@@ -54,6 +56,11 @@ public class CrateListener extends AbstractListener<CratesPlugin> {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onCrateUse(PlayerInteractEvent event) {
+        this.plugin.reloadGate().run(this.generation, () -> this.handleCrateUse(event));
+    }
+
+    private void handleCrateUse(PlayerInteractEvent event) {
+        if (!this.plugin.reloadGate().acceptsNewOperations()) return;
         Player player = event.getPlayer();
         ItemStack item = event.getItem();
         Action action = event.getAction();

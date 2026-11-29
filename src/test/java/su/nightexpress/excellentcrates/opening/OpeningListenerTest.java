@@ -13,6 +13,7 @@ class OpeningListenerTest {
     void disconnectCloseAbandonsWithoutSkippingOrCompletingAnimation() {
         CratesPlugin plugin = mock(CratesPlugin.class);
         OpeningManager manager = mock(OpeningManager.class);
+        doAnswer(call -> { call.getArgument(0, Runnable.class).run(); return null; }).when(manager).runOpeningAction(any());
         Player player = mock(Player.class);
         InventoryView view = mock(InventoryView.class);
         when(view.getPlayer()).thenReturn(player);

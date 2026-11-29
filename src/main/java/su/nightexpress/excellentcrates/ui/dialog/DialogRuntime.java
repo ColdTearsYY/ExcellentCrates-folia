@@ -138,6 +138,12 @@ public final class DialogRuntime implements DialogClickHandler {
         if (runCallback) active.callback();
     }
 
+    /** Owner-thread cleanup while the shared reload barrier is frozen; never restores an old menu. */
+    public void closeForReload(@NotNull Player player) {
+        UserSession<ActiveDialog> session = this.sessions.invalidate(player.getUniqueId());
+        if (session != null) session.owner().close();
+    }
+
     public void handleQuit(@NotNull Player player) {
         UserSession<ActiveDialog> session = this.sessions.invalidate(player.getUniqueId());
         if (session == null) return;

@@ -20,16 +20,18 @@ import java.util.stream.Stream;
 public class KeyListener extends AbstractListener<CratesPlugin> {
 
     private final KeyManager manager;
+    private final long generation;
 
     public KeyListener(@NotNull CratesPlugin plugin, @NotNull KeyManager manager) {
         super(plugin);
         this.manager = manager;
+        this.generation = plugin.reloadGate().generation();
     }
 
     @EventHandler(priority = EventPriority.NORMAL)
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        this.manager.giveKeysOnHold(player);
+        this.plugin.reloadGate().run(this.generation, () -> this.manager.giveKeysOnHold(player));
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

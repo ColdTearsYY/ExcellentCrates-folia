@@ -206,10 +206,10 @@ public class MilestonesMenu extends CratesLinkedMenu<CratesPlugin, CrateSource> 
     }
 
     private void runOnPlayerNextTick(@NotNull Player player, @NotNull Runnable callback) {
-        player.getScheduler().runDelayed(this.plugin, task -> {
+        su.nightexpress.excellentcrates.ui.CratesUi.menus().executeOnOwnerDelayed(player, () -> {
             if (!player.isOnline()) return;
 
             callback.run();
-        }, () -> {}, 1L);
+        }, 1L);
     }
 }

@@ -128,7 +128,6 @@ public class CrateMilestonesMenu extends CratesLinkedMenu<CratesPlugin, Crate> i
     }
 
     private void runOnPlayerNextTick(@NotNull Player player, @NotNull Runnable callback) {
-        player.getScheduler().runDelayed(this.plugin, task -> callback.run(), () -> {
-        }, 1L);
+        su.nightexpress.excellentcrates.ui.CratesUi.menus().executeOnOwnerDelayed(player, callback, 1L);
     }
 }

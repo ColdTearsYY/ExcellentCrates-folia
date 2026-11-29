@@ -31,10 +31,12 @@ public class OpeningManager extends AbstractManager<CratesPlugin> {
     private final Map<String, OpeningProvider> providerByIdMap;
     private final Map<UUID, Opening> openingByPlayerMap;
     private volatile boolean shuttingDown;
+    private final long generation;
     private final DummyProvider dummyProvider;
 
     public OpeningManager(@NotNull CratesPlugin plugin) {
         super(plugin);
+        this.generation = plugin.reloadGate().generation();
         this.providerByIdMap = new HashMap<>();
         this.openingByPlayerMap = new ConcurrentHashMap<>();
         this.dummyProvider = new DummyProvider(plugin);
@@ -155,9 +157,15 @@ public class OpeningManager extends AbstractManager<CratesPlugin> {
         return this.shuttingDown;
     }
 
+    public void runOpeningAction(@NotNull Runnable action) {
+        this.plugin.reloadGate().run(this.generation, action);
+    }
+
     public void stopOpening(@NotNull Player player) {
-        Opening opening = this.removeOpening(player);
-        if (opening != null) opening.stop();
+        this.runOpeningAction(() -> {
+            Opening opening = this.removeOpening(player);
+            if (opening != null) opening.stop();
+        });
     }
 
     @Nullable
@@ -170,6 +178,11 @@ public class OpeningManager extends AbstractManager<CratesPlugin> {
     }
 
     public boolean tryStartOpening(@NotNull Player player, @NotNull Opening opening, boolean instaRoll) {
+        return this.plugin.reloadGate().call(this.generation, () -> this.tryStartOpeningNow(player, opening, instaRoll));
+    }
+
+    private boolean tryStartOpeningNow(@NotNull Player player, @NotNull Opening opening, boolean instaRoll) {
+        if (!this.plugin.reloadGate().acceptsNewOperations()) return false;
         if (this.shuttingDown) return false;
         UUID playerId = player.getUniqueId();
         if (this.openingByPlayerMap.putIfAbsent(playerId, opening) != null) return false;
@@ -199,7 +212,7 @@ public class OpeningManager extends AbstractManager<CratesPlugin> {
         }
 
         try {
-            var task = player.getScheduler().runAtFixedRate(this.plugin, scheduledTask -> {
+            var task = player.getScheduler().runAtFixedRate(this.plugin, scheduledTask -> this.plugin.reloadGate().run(this.generation, () -> {
                 if (this.openingByPlayerMap.get(playerId) != opening) {
                     scheduledTask.cancel();
                     return;
@@ -209,7 +222,7 @@ public class OpeningManager extends AbstractManager<CratesPlugin> {
                     this.openingByPlayerMap.remove(playerId, opening);
                     scheduledTask.cancel();
                 }
-            }, () -> this.retireOpening(playerId, opening, null), 1L, 1L);
+            }), () -> this.retireOpening(playerId, opening, null), 1L, 1L);
 
             if (task == null || this.shuttingDown || this.openingByPlayerMap.get(playerId) != opening) {
                 if (task != null) task.cancel();
@@ -229,8 +242,10 @@ public class OpeningManager extends AbstractManager<CratesPlugin> {
     }
 
     private void retireOpening(@NotNull UUID playerId, @NotNull Opening opening, @Nullable Throwable failure) {
-        if (!this.openingByPlayerMap.remove(playerId, opening)) return;
-        abandonSafely(playerId, opening, this.plugin::error, failure);
+        this.plugin.reloadGate().run(this.generation, () -> {
+            if (!this.openingByPlayerMap.remove(playerId, opening)) return;
+            abandonSafely(playerId, opening, this.plugin::error, failure);
+        });
     }
 
     public void abandonOpening(@NotNull Player player) {

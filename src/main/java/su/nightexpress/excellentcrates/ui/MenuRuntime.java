@@ -14,6 +14,7 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import su.nightexpress.excellentcrates.CratesPlugin;
+import su.nightexpress.excellentcrates.reload.ReloadGate;
 import su.nightexpress.excellentcrates.ui.session.SessionRegistry;
 import su.nightexpress.excellentcrates.ui.session.UserSession;
 import su.nightexpress.nightcore.core.CoreConfig;
@@ -41,12 +42,16 @@ import java.util.function.Consumer;
  */
 public final class MenuRuntime implements Listener {
 
-    private final CratesPlugin              plugin;
+    private final CratesPlugin plugin;
+    private final ReloadGate gate;
+    private final long generation;
     private final SessionRegistry<MenuBinding> sessions;
     private volatile boolean shuttingDown;
 
     public MenuRuntime(@NotNull CratesPlugin plugin) {
         this.plugin = plugin;
+        this.gate = plugin.reloadGate();
+        this.generation = this.gate.generation();
         this.sessions = new SessionRegistry<>();
     }
 
@@ -76,17 +81,25 @@ public final class MenuRuntime implements Listener {
     /** Schedules entity-owned work with an explicit retired callback for cleanup-only state changes. */
     public boolean executeOnOwner(@NotNull Player player, @NotNull Runnable action, @NotNull Runnable retired) {
         if (this.shuttingDown) return false;
-        return player.getScheduler().execute(this.plugin, () -> {
-            if (!this.shuttingDown) action.run();
-        }, retired, 0L);
+        try {
+            return player.getScheduler().execute(this.plugin,
+                () -> { if (!this.shuttingDown) this.gate.run(this.generation, action); }, retired, 0L);
+        }
+        catch (RuntimeException exception) {
+            retired.run();
+            return false;
+        }
     }
 
     public void executeOnOwnerDelayed(@NotNull Player player, @NotNull Runnable action, long delayTicks) {
         if (this.shuttingDown) return;
-        player.getScheduler().runDelayed(this.plugin, task -> {
-            if (!this.shuttingDown) action.run();
-        }, () -> {
-        }, Math.max(1L, delayTicks));
+        try {
+            player.getScheduler().runDelayed(this.plugin, task -> {
+                if (!this.shuttingDown) this.gate.run(this.generation, action);
+            }, () -> {}, Math.max(1L, delayTicks));
+        }
+        catch (RuntimeException ignored) {
+        }
     }
 
     /* -------------------------------------------------------------------------------------------- */
@@ -162,6 +175,17 @@ public final class MenuRuntime implements Listener {
         }
     }
 
+    /** Called only on the player owner while the reload gate is frozen. */
+    public void closeForReload(@NotNull Player player) {
+        MenuBinding binding = this.binding(player);
+        if (binding == null || !this.release(binding)) return;
+        boolean visible = binding.matches(player.getOpenInventory());
+        boolean first = binding.beginClose();
+        binding.end();
+        if (visible) player.closeInventory();
+        if (first && binding.menu() instanceof SessionMenu menu) menu.onSessionEnd(binding.viewer());
+    }
+
     public void clear() {
         for (UserSession<MenuBinding> session : this.sessions.all()) {
             MenuBinding binding = session.owner();
@@ -206,7 +230,7 @@ public final class MenuRuntime implements Listener {
         boolean isMenu = slot < inventory.getSize();
 
         ClickResult result = new ClickResult(slot, item, isMenu);
-        binding.menu().onClick(binding.viewer(), result, event);
+        this.gate.run(this.generation, () -> binding.menu().onClick(binding.viewer(), result, event));
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -220,7 +244,7 @@ public final class MenuRuntime implements Listener {
 
         if (!binding.matches(event.getView())) return;
 
-        binding.menu().onDrag(binding.viewer(), event);
+        this.gate.run(this.generation, () -> binding.menu().onDrag(binding.viewer(), event));
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -233,16 +257,17 @@ public final class MenuRuntime implements Listener {
         // A replaced (stale) view closing must not end the new session.
         if (!binding.matches(event.getView())) return;
 
-        if (!this.release(binding)) return;
-        if (!binding.beginClose()) return;
-        binding.end();
-        binding.menu().onClose(binding.viewer(), event);
+        this.gate.run(this.generation, () -> {
+            if (!this.release(binding) || !binding.beginClose()) return;
+            binding.end();
+            binding.menu().onClose(binding.viewer(), event);
+        });
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(@NotNull PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        this.handleQuit(player);
+        this.gate.run(this.generation, () -> this.handleQuit(player));
         CratesUi.handleQuit(player);
     }
 

@@ -107,6 +107,8 @@ public class CrateKey implements ConfigBacked {
         return reporter;
     }
 
+    public boolean isDirty() { return this.dirty.get(); }
+
     public void markDirty() {
         this.dirty.set(true);
     }

@@ -134,7 +134,7 @@ public class RewardContentMenu extends CratesLinkedMenu<CratesPlugin, ItemReward
         }
     }
     private void runOnPlayerNextTick(@NotNull Player player, @NotNull Runnable callback) {
-        player.getScheduler().runDelayed(this.plugin, task -> callback.run(), () -> {}, 1L);
+        su.nightexpress.excellentcrates.ui.CratesUi.menus().executeOnOwnerDelayed(player, callback, 1L);
     }
 
 }

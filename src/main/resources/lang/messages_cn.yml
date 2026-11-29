@@ -80,52 +80,51 @@ Crate:
   Open:
     Error:
       InventorySpace:
-        - "<output:'titles:20:80:20'><sound:'entity_villager_no'>"
+        - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
         - "&c背包空间不足!"
         - "&7请清理背包空间以打开抽奖箱！"
       Cooldown:
         Temporary:
-          - "<output:'titles:20:80:20'><sound:'entity_villager_no'>"
+          - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
           - "&c抽奖箱冷却中!"
           - "&7你在 &a%time% &7后才能再次打开它"
         OneTimed:
-          - "<output:'titles:20:80:20'><sound:'entity_villager_no'>"
+          - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
           - "&c无法开启!"
           - "&7你已经打开过这个一次性抽奖箱了！"
       NoKey:
-        - "<output:'titles:20:80:20'><sound:'entity_villager_no'>"
+        - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
         - "&c缺少钥匙!"
         - "&7你没有这个抽奖箱的钥匙！"
       NoHoldKey:
-        - "<output:'titles:20:80:20'><sound:'entity_villager_no'>"
+        - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
         - "&c缺少钥匙!"
         - "&7你必须持有钥匙才能打开抽奖箱！"
       NoRewards:
-        - "<output:'titles:20:80:20'><sound:'entity_villager_no'>"
+        - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
         - "&c谢谢惠顾!"
         - "&7恭喜你获得了一个空气！"
       CantAfford:
-        - "<output:'titles:20:80:20'><sound:'entity_villager_no'>"
+        - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
         - "&c余额不足!"
         - "&7你至少需要 &e%amount% &7金币才能打开这个抽奖箱！"
       Already:
-        - "<output:'titles:20:80:20'><sound:'entity_villager_no'>"
+        - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
         - "&c开启中!"
         - "&7你已经在打开这个抽奖箱了！"
     Reward:
       Info:
-        - "<noprefix>"
+        - '[prefix="false"]'
         - "&7你从 &b%crate_name% &7获得了 &b%reward_name% &7!"
       Broadcast:
-        - "<noprefix><sound:'block_note_block_bell'>"
+        - '[prefix="false",sound="minecraft:block.note_block.bell;0.8;1.0"]'
         - ""
         - "&7玩家 &a%player_display_name% &7刚刚从 &b%crate_name% &7赢得了 &b%reward_name% &7!"
         - ""
         - ""
     Milestone:
       Completed:
-        - "<noprefix>"
-        - "<sound:'entity_player_levelup'>"
+        - '[prefix="false",sound="minecraft:entity.player.levelup;0.8;1.0"]'
         - "&7你完成了 &e%milestone_openings% &7次开箱里程碑并获得了 &b%reward_name% &7作为奖励！"
   Error:
     Invalid: "&c无效的抽奖箱！"

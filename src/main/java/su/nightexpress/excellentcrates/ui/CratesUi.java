@@ -50,6 +50,31 @@ public final class CratesUi {
         if (menu != null) menu.shutdown();
     }
 
+    public static java.util.concurrent.CompletableFuture<Void> closeForReload(CratesPlugin plugin) {
+        MenuRuntime menu = menus;
+        DialogRuntime dialog = dialogs;
+        ChatInputRuntime chat = chatInput;
+        java.util.List<java.util.concurrent.CompletableFuture<Void>> pending = new java.util.ArrayList<>();
+        for (Player player : org.bukkit.Bukkit.getOnlinePlayers()) {
+            var done = new java.util.concurrent.CompletableFuture<Void>();
+            pending.add(done);
+            try {
+                boolean accepted = player.getScheduler().execute(plugin, () -> {
+                    try {
+                        chat.handleQuit(player);
+                        dialog.closeForReload(player);
+                        menu.closeForReload(player);
+                        done.complete(null);
+                    }
+                    catch (Exception error) { done.completeExceptionally(error); }
+                }, () -> done.complete(null), 1L);
+                if (!accepted) done.complete(null);
+            }
+            catch (Exception error) { done.completeExceptionally(error); }
+        }
+        return java.util.concurrent.CompletableFuture.allOf(pending.toArray(java.util.concurrent.CompletableFuture[]::new));
+    }
+
     public static void handleQuit(@NotNull Player player) {
         ChatInputRuntime chat = chatInput;
         DialogRuntime dialog = dialogs;

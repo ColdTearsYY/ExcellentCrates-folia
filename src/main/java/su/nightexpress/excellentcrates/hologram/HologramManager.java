@@ -47,6 +47,7 @@ import java.util.function.Consumer;
  * lifecycle rules are unit-testable without a server.
  */
 public class HologramManager extends AbstractManager<CratesPlugin> {
+    private final long contentGeneration;
 
     private final HologramDisplayRegistry registry;
 
@@ -55,6 +56,7 @@ public class HologramManager extends AbstractManager<CratesPlugin> {
 
     public HologramManager(@NotNull CratesPlugin plugin) {
         super(plugin);
+        this.contentGeneration = plugin.reloadGate().generation();
         this.registry = new HologramDisplayRegistry();
     }
 
@@ -63,8 +65,38 @@ public class HologramManager extends AbstractManager<CratesPlugin> {
         if (this.detectHandler()) {
             this.active = true;
             this.addListener(new HologramListener(this.plugin, this));
-            this.addAsyncTask(this::tickHolograms, Config.CRATE_HOLOGRAM_UPDATE_INTERVAL.get());
+            this.addAsyncTask(this.plugin.guardContent(this::tickHolograms), Config.CRATE_HOLOGRAM_UPDATE_INTERVAL.get());
         }
+    }
+
+    /** Frozen reload cleanup: wait for every recipient's destroy batch before replacing the manager. */
+    public java.util.concurrent.CompletableFuture<Void> closeForReload() {
+        this.active = false;
+        HologramHandler packets = this.handler;
+        List<java.util.concurrent.CompletableFuture<Void>> pending = new ArrayList<>();
+        for (FakeDisplay display : this.registry.discardAll()) {
+            for (FakeEntityGroup group : display.getGroups()) {
+                Set<Integer> ids = group.getEntityIDs();
+                Map<UUID, Player> viewers = group.retire();
+                if (packets == null || ids.isEmpty()) continue;
+                for (Player player : viewers.values()) {
+                    var done = new java.util.concurrent.CompletableFuture<Void>();
+                    pending.add(done);
+                    try {
+                        boolean accepted = player.getScheduler().execute(this.plugin, () -> {
+                            try {
+                                if (player.isOnline()) packets.sendDestroyEntityPacket(player, ids);
+                                done.complete(null);
+                            }
+                            catch (Exception error) { done.completeExceptionally(error); }
+                        }, () -> done.complete(null), 1L);
+                        if (!accepted) done.complete(null);
+                    }
+                    catch (Exception error) { done.completeExceptionally(error); }
+                }
+            }
+        }
+        return java.util.concurrent.CompletableFuture.allOf(pending.toArray(java.util.concurrent.CompletableFuture[]::new));
     }
 
     @Override
@@ -96,6 +128,7 @@ public class HologramManager extends AbstractManager<CratesPlugin> {
     }
 
     private void tickHolograms() {
+        if (!this.plugin.reloadGate().acceptsNewOperations()) return;
         if (!this.active) return;
 
         // The asynchronous timer only hands work to Folia's global scheduler. Crate state is
@@ -119,10 +152,10 @@ public class HologramManager extends AbstractManager<CratesPlugin> {
 
     /** Runs the action on the global region scheduler when the caller only holds plugin state. */
     private void onGlobal(@NotNull Runnable action) {
-        Bukkit.getGlobalRegionScheduler().run(this.plugin, task -> {
+        Bukkit.getGlobalRegionScheduler().run(this.plugin, task -> this.plugin.reloadGate().run(this.contentGeneration, () -> {
             if (!this.active) return;
             action.run();
-        });
+        }));
     }
 
     @Nullable
@@ -221,7 +254,7 @@ public class HologramManager extends AbstractManager<CratesPlugin> {
             try {
                 var scheduled = player.getScheduler().runDelayed(this.plugin, task -> {
                     // Guarded per-player work on the player's own entity scheduler.
-                    if (!this.active || !this.registry.isSessionCurrent(session) || !player.isOnline()) return;
+                    if (this.plugin.isStopping() || !player.isOnline()) return;
                     group.runDestroyBatch(player, () -> packetHandler.sendDestroyEntityPacket(player, entityIds));
                 }, retired, 1L);
 
@@ -283,10 +316,10 @@ public class HologramManager extends AbstractManager<CratesPlugin> {
         int chunkX = blockPosition.getX() >> 4;
         int chunkZ = blockPosition.getZ() >> 4;
 
-        Bukkit.getRegionScheduler().run(this.plugin, world, chunkX, chunkZ, task -> {
+        Bukkit.getRegionScheduler().run(this.plugin, world, chunkX, chunkZ, task -> this.plugin.reloadGate().run(this.contentGeneration, () -> {
             if (!this.active) return;
             callback.accept(world);
-        });
+        }));
     }
 
     private void renderAtRegion(@NotNull Crate crate, @NotNull WorldPos blockPosition, @NotNull World world,
@@ -368,7 +401,7 @@ public class HologramManager extends AbstractManager<CratesPlugin> {
         if (packetHandler == null) return;
 
         try {
-            var scheduled = player.getScheduler().runDelayed(this.plugin, task -> {
+            var scheduled = player.getScheduler().runDelayed(this.plugin, task -> this.plugin.reloadGate().run(this.contentGeneration, () -> {
                 // Inert path: plugin gone, session invalid or player unavailable -> local state only.
                 if (!this.active || !this.registry.isSessionCurrent(session) || !player.isOnline()) return;
 
@@ -398,7 +431,7 @@ public class HologramManager extends AbstractManager<CratesPlugin> {
                         packetHandler.sendHologramPackets(player, entities.get(index), needSpawn, line);
                     }
                 });
-            }, () -> {
+            }), () -> {
                 // Entity scheduler retired: thread-safe local cleanup only, never Bukkit/entity access.
                 // Instance aware, so a retired instance cannot revoke a reconnected one.
                 group.revokeViewer(player);

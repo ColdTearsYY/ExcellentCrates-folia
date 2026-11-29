@@ -104,7 +104,7 @@ Crate:
         - '#fd5e5e&l哎呀!'
         - '#d4d9d8您需要 #fd5e5e%amount%#d4d9d8 來打開它!'
       Already:
-        - <output:"titles:20:80:20"><sound:"entity_villager_no">
+        - '[type="title",title_times="20:80:20",sound="minecraft:entity.villager.no;0.8;1.0"]'
         - <red><b>哎呀!</b></red>
         - <lgray>您已經在打開箱子了!</lgray>
     Reward:
